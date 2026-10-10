@@ -293,7 +293,8 @@ CALENDAR_ENC_FEATURES: list[CalEncFeatType] = [
 
 MARKET_FEATURE_SETS: dict[str, list[FeatureSpec]] = {
     "dummy": [FeatureSpec(base_id="basis", transforms=[Identity()])],
-    "baseline": BASELINE_TRADING,
+    "baseline_trading": BASELINE_TRADING,
+    "baseline_execution": BASELINE_TRADING,
     "xgb_cls": MARKET_FEATURES_XGB_CLS,
     "xgb_reg": MARKET_FEATURES_XGB_REG,
     "xgb_reg_it": MARKET_FEATURES_XGB_REG_IT,
