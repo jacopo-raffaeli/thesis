@@ -122,10 +122,10 @@ def main() -> None:
     experiment_config = ExperimentConfig(
         split_month="2023-01",
         normalize_market_obs=True,
-        n_seeds=1,
-        total_timesteps=10_000,
-        batch_sizes=(64,),
-        clip_ranges=(0.2,),
+        # n_seeds=1,
+        # total_timesteps=10_000,
+        # batch_sizes=(64,),
+        # clip_ranges=(0.2,),
     )
 
     trading_dataset_config = rl.dataset.DatasetConfig(
