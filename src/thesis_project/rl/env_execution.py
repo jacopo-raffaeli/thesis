@@ -408,8 +408,11 @@ class ExecutionEnv(gym.Env, ABC):
                 return self._serial_opening_time()
 
             case None:
+                if self._opening_time is not None:
+                    return self._opening_time
+
                 raise ValueError(
-                    "Execution reset requires 'opening_time' in options " "when reset_mode is None"
+                    "Execution reset requires 'opening_time' in options when reset_mode is None"
                 )
 
             case _:
