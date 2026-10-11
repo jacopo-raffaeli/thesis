@@ -420,3 +420,126 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
         self.bid_execution_env.close()
         self.ask_execution_env.close()
         super().close()
+
+
+if __name__ == "__main__":
+    import warnings
+
+    import numpy as np
+    from gymnasium.utils.env_checker import check_env
+    from stable_baselines3 import PPO
+
+    from thesis_project.rl.dataset import DatasetConfig, build_rl_dataset
+    from thesis_project.rl.env_config import (
+        BasisTradingEnvConfig,
+        ExecutionEnvConfig,
+    )
+    from thesis_project.rl.env_factory_execution import make_evaluation_env
+    from thesis_project.rl.env_trading import BasisTradingEnv
+    from thesis_project.rl.env_trading_execution import (
+        BasisTradingExecutionEnv,
+    )
+
+    warnings.filterwarnings(
+        "ignore",
+        message=r"WARN: A Box observation space minimum value is -infinity.*",
+        category=UserWarning,
+    )
+    warnings.filterwarnings(
+        "ignore",
+        message=r"WARN: A Box observation space maximum value is infinity.*",
+        category=UserWarning,
+    )
+
+    trading_dataset = build_rl_dataset(
+        DatasetConfig(
+            ticker="fbtp",
+            contract_mode="round",
+            market_set="dummy",
+            calendar_set="default",
+            calendar_enc_set="default",
+        )
+    )
+
+    execution_dataset = build_rl_dataset(
+        DatasetConfig(
+            ticker="fbtp",
+            contract_mode="round",
+            market_set="xgb_cls",
+            calendar_set="default",
+            calendar_enc_set="default",
+        )
+    )
+
+    trading_config = BasisTradingEnvConfig(
+        reset_mode="random",
+        price_mode="quoted",
+        persistence_min=10,
+    )
+
+    execution_config = ExecutionEnvConfig(
+        reset_mode=None,
+        horizon_min=10,
+        step_sec=10,
+        max_n_tick=10,
+        tick_size=0.01,
+    )
+
+    trading_env = BasisTradingEnv(trading_dataset, trading_config)
+
+    run = 3
+    bs = 64
+    cr = 0.2
+    seed = 892
+    root = config.RES_EXP_DIR / "fbtp" / "rl-execution" / str(run).zfill(3)
+    filename = f"bs_{bs}_cr_{cr}_{seed}"
+
+    bid_env = make_evaluation_env(
+        execution_dataset,
+        execution_config,
+        side="bid",
+        normalize=True,
+        path=root / f"bid_{filename}_vecnormalize.pkl",
+    )
+    ask_env = make_evaluation_env(
+        execution_dataset,
+        execution_config,
+        side="ask",
+        normalize=True,
+        path=root / f"ask_{filename}_vecnormalize.pkl",
+    )
+    # bid_env = BidExecutionEnv(execution_dataset, execution_config)
+    # ask_env = AskExecutionEnv(execution_dataset, execution_config)
+
+    # Check the standalone Gymnasium environments.
+    for name, env in [
+        ("Trading", trading_env),
+        ("Bid execution", bid_env),
+        ("Ask execution", ask_env),
+    ]:
+        check_env(
+            env,
+            skip_render_check=True,
+            skip_close_check=True,
+        )
+        print(f"{name} environment checked.")
+
+    bid_agent = PPO.load(root / f"bid_{filename}.zip")
+    ask_agent = PPO.load(root / f"ask_{filename}.zip")
+
+    # Adapt these arguments to the actual constructor.
+    env = BasisTradingExecutionEnv(
+        dataset=trading_dataset,
+        env_config=trading_config,
+        bid_execution_env=bid_env,
+        ask_execution_env=ask_env,
+        bid_execution_policy=bid_agent,
+        ask_execution_policy=ask_agent,
+    )
+
+    check_env(
+        env,
+        skip_render_check=True,
+        skip_close_check=True,
+    )
+    print("Execution-aware trading env checked.")
