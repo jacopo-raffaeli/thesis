@@ -1,3 +1,4 @@
+import os
 from typing import Any, Protocol
 
 import numpy as np
@@ -12,6 +13,9 @@ from thesis_project.rl.env_execution import (
     ExecutionResult,
 )
 from thesis_project.rl.env_trading import BasisTradingEnv
+
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
 
 class ExecutionPolicy(Protocol):
@@ -488,10 +492,12 @@ if __name__ == "__main__":
     trading_env = BasisTradingEnv(trading_dataset, trading_config)
 
     run = 3
+    run_str = str(run).zfill(3)
+    folder = f"run-{run_str}"
     bs = 64
     cr = 0.2
     seed = 892
-    root = config.RES_EXP_DIR / "fbtp" / "rl-execution" / str(run).zfill(3)
+    root = config.RES_EXP_DIR / "fbtp" / "rl-execution" / folder
     filename = f"bs_{bs}_cr_{cr}_{seed}"
 
     bid_env = make_evaluation_env(
@@ -508,21 +514,6 @@ if __name__ == "__main__":
         normalize=True,
         path=root / f"ask_{filename}_vecnormalize.pkl",
     )
-    # bid_env = BidExecutionEnv(execution_dataset, execution_config)
-    # ask_env = AskExecutionEnv(execution_dataset, execution_config)
-
-    # Check the standalone Gymnasium environments.
-    for name, env in [
-        ("Trading", trading_env),
-        ("Bid execution", bid_env),
-        ("Ask execution", ask_env),
-    ]:
-        check_env(
-            env,
-            skip_render_check=True,
-            skip_close_check=True,
-        )
-        print(f"{name} environment checked.")
 
     bid_agent = PPO.load(root / f"bid_{filename}.zip")
     ask_agent = PPO.load(root / f"ask_{filename}.zip")
