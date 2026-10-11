@@ -141,7 +141,7 @@ def main() -> None:
         ticker="fbtp",
         ctd_contracts=1.0,
         contract_mode="round",
-        market_set="xgb_cls",
+        market_set="baseline_execution",
         calendar_set="default",
         calendar_enc_set="default",
     )
