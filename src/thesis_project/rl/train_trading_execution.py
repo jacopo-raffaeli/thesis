@@ -122,10 +122,10 @@ def main() -> None:
     experiment_config = ExperimentConfig(
         split_month="2023-01",
         normalize_market_obs=True,
-        # n_seeds=1,
-        # total_timesteps=10_000,
-        # batch_sizes=(64,),
-        # clip_ranges=(0.2,),
+        n_seeds=1,
+        total_timesteps=10_000,
+        batch_sizes=(64,),
+        clip_ranges=(0.2,),
     )
 
     trading_dataset_config = rl.dataset.DatasetConfig(
@@ -166,10 +166,19 @@ def main() -> None:
         tick_size=0.01,
     )
 
-    bid_model_path = Path("REPLACE_WITH_BID_MODEL.zip")
-    ask_model_path = Path("REPLACE_WITH_ASK_MODEL.zip")
-    bid_vecnormalize_path: Path | None = None
-    ask_vecnormalize_path: Path | None = None
+    run = 3
+    run_str = str(run).zfill(3)
+    folder = f"run-{run_str}"
+    bs = 64
+    cr = 0.2
+    seed = 892
+    root = config.RES_EXP_DIR / "fbtp" / "rl-execution" / folder
+    filename = f"bs_{bs}_cr_{cr}_{seed}"
+
+    bid_model_path = root / f"bid_{filename}.zip"
+    ask_model_path = root / f"ask_{filename}.zip"
+    bid_vecnormalize_path: Path | None = root / f"bid_{filename}_vecnormalize.pkl"
+    ask_vecnormalize_path: Path | None = root / f"ask_{filename}_vecnormalize.pkl"
 
     for model_path in (bid_model_path, ask_model_path):
         if not model_path.is_file():
