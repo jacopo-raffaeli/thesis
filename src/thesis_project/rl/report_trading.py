@@ -1507,8 +1507,11 @@ def print_metadata_comparison(
         metadata_b,
     )
 
-    different = different.set_index("parameter")
-    same = same.set_index("parameter")
+    if not different.empty:
+        different = different.set_index("parameter")
+
+    if not same.empty:
+        same = same.set_index("parameter")
 
     print("Configuration Comparison")
 
