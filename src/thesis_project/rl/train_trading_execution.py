@@ -149,12 +149,12 @@ def main() -> None:
     persistence_min = 10
     env_config_random = BasisTradingEnvConfig(
         reset_mode="random",
-        price_mode="mid",
+        price_mode="quoted",
         persistence_min=persistence_min,
     )
     env_config_serial = BasisTradingEnvConfig(
         reset_mode="serial",
-        price_mode="mid",
+        price_mode="quoted",
         persistence_min=persistence_min,
         trajectory_min=0,
     )
@@ -166,7 +166,7 @@ def main() -> None:
         tick_size=0.01,
     )
 
-    run = 3
+    run = 4
     run_str = str(run).zfill(3)
     folder = f"run-{run_str}"
     bs = 64
