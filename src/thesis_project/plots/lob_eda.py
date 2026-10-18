@@ -303,7 +303,7 @@ def spread_bp(
     ax.set_xlabel("Time")
     ax.set_xticks(range(len(times)))
     ax.set_xticklabels(
-        [t.strftime("%H:%M:%S") for t in times],
+        [t.strftime("%H:%M:%S") for t in times],  # type: ignore
         rotation=45,
     )
 
