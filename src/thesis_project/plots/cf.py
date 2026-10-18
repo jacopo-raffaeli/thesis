@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 import matplotlib.pyplot as plt
@@ -14,13 +15,13 @@ def cf_ts(
 
     fig, ax = plt.subplots(figsize=(10, 4))
 
-    ax.plot(
-        df.index,
-        df["CF"],
-        color="black",
-        linewidth=1,
-        zorder=1,
-    )
+    # ax.plot(
+    #     df.index,
+    #     df["CF"],
+    #     color="black",
+    #     linewidth=1,
+    #     zorder=1,
+    # )
 
     colors = plt.cm.tab20.colors  # type: ignore
     for i, k in enumerate(df[key].unique()):
@@ -29,8 +30,8 @@ def cf_ts(
         ax.plot(df.index, df["CF"].where(mask), label=k, zorder=2, color=colors[i])
 
     ax.set_xlabel("Time")
-    ax.set_ylabel("CF")
-    ax.set_title("CF Timeseries")
+    ax.set_ylabel("Conversion Factor")
+    # ax.set_title("CF Timeseries")
 
     ax.spines[["top", "right"]].set_visible(False)
 
@@ -43,6 +44,10 @@ def cf_ts(
     )
 
     fig.tight_layout()
+
+    dir = Path(r"figures")
+    name = "cf.pdf"
+    plt.savefig(dir / name)
     plt.show()
 
 
