@@ -1,4 +1,5 @@
 import datetime
+from pathlib import Path
 
 from thesis_project import config
 
@@ -245,10 +246,10 @@ def lob_snapshot(
     # 6. Export
     # --------------------------------------------------------------------------
 
-    # fig.savefig(
-    #     "lob_snapshot.pdf",
-    #     bbox_inches="tight",
-    # )
+    dir = Path(r"figures")
+    name = f"lob_snapshot_{ticker}_{role}.pdf"
+    fig.tight_layout()
+    fig.savefig(dir / name, bbox_inches="tight")
 
     plt.show()
     plt.close(fig)
@@ -259,8 +260,8 @@ if __name__ == "__main__":
     ticker: config.FutTicker = "fbtp"
     role: config.AssetRole = "ctd"
     date = "2022-08-01"
-    opening_time = "11:00:00"
-    closing_time = "11:00:05"
+    opening_time = "11:30:00"
+    closing_time = "11:30:05"
 
     lob_snapshot(
         ticker,
