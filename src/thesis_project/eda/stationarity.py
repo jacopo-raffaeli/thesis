@@ -806,7 +806,7 @@ def plot_temporal_heatmap(
     freq_to_row = {freq: i for i, freq in enumerate(freqs)}
     for row in data.itertuples(index=False):
         if row.outcome in category_codes:
-            grid[freq_to_row[row.frequency], day_to_col[row.date]] = category_codes[row.outcome]
+            grid[freq_to_row[row.frequency], day_to_col[row.date]] = category_codes[row.outcome]  # type: ignore
     cmap = ListedColormap([OUTCOME_COLORS[x] for x in OUTCOMES])
     cmap.set_bad("white")
     norm = BoundaryNorm(np.arange(-0.5, len(OUTCOMES) + 0.5, 1), cmap.N)
