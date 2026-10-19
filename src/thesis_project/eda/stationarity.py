@@ -16,6 +16,7 @@ Confidence = Literal["1%", "5%", "10%"]
 
 
 DEFAULT_TRENDS: list[Trend] = ["c", "ct"]
+MIN_NOBS = 30
 
 
 def adf(
@@ -38,6 +39,7 @@ def adf(
     return {
         "nobs": res.nobs,
         "pvalue": res.pvalue,
+        "lags": res.lags,
         "stat": res.stat,
         "critical_values": res.critical_values,
     }
@@ -69,6 +71,7 @@ def kpss(
     return {
         "nobs": res.nobs,
         "pvalue": res.pvalue,
+        "lags": res.lags,
         "stat": res.stat,
         "critical_values": res.critical_values,
     }
@@ -213,8 +216,12 @@ def split_hourly(
                 inclusive="left",
             )
 
-            if len(window):
-                result.append((date.date(), start.time(), window))
+        if (
+            len(window) > 0
+            and window.index.min() <= start
+            and window.index.max() >= end - pd.Timedelta(seconds=1)
+        ):
+            result.append((date.date(), start.time(), window))
 
     return result
 
@@ -269,7 +276,7 @@ def validate_lags(
         raise ValueError(f"Requested lag is too large for sample size nobs={nobs}: {lags}")
 
 
-def _run_tests(
+def run_tests(
     data: pd.Series,
     *,
     date: datetime.date,
@@ -303,6 +310,7 @@ def _run_tests(
                 "test": "ADF",
                 "trend": trend,
                 "nobs": result["nobs"],
+                "lags": result["lags"],
                 "stat": result["stat"],
                 "pvalue": result["pvalue"],
             }
@@ -317,6 +325,7 @@ def _run_tests(
                 "frequency": frequency,
                 "test": "KPSS",
                 "trend": trend,
+                "lags": result["lags"],
                 "nobs": result["nobs"],
                 "stat": result["stat"],
                 "pvalue": result["pvalue"],
@@ -361,11 +370,11 @@ def run_stationarity_tests(
                 frequency=frequency,
             )
 
-            if len(prepared) < 5:
+            if len(prepared) < MIN_NOBS:
                 continue
 
             records.extend(
-                _run_tests(
+                run_tests(
                     prepared,
                     date=date,
                     window_start=window_start,
@@ -401,7 +410,7 @@ def save(
     root = config.RES_EXP_DIR / ticker / "stationarity"
 
     for frequency, group in results.groupby(
-        ["frequency"],
+        "frequency",
         sort=False,
     ):
         filename = f"{name}_stationarity_{window}_freq_{frequency}.parquet"
