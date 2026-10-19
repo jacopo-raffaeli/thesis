@@ -21,7 +21,6 @@ DEFAULT_TRENDS: list[Trend] = ["c", "ct"]
 def adf(
     data: pd.Series,
     *,
-    lags: int,
     trend: Trend = "c",
 ) -> dict[str, Any]:
     """
@@ -29,13 +28,12 @@ def adf(
 
     ## Args:
     * data: The data to test for a unit root
-    * lags: The number of lags to use in the ADF regression
     * trend: The trend component to include in the test
 
     ## Returns:
     * results: dict of relevant ADF outputs
     """
-    res = ADF(y=data, trend=trend, lags=lags)
+    res = ADF(y=data, trend=trend, lags=None, method="bic")
 
     return {
         "nobs": res.nobs,
@@ -48,7 +46,6 @@ def adf(
 def kpss(
     data: pd.Series,
     *,
-    lags: int,
     trend: Trend = "c",
 ) -> dict[str, Any]:
     """
@@ -56,7 +53,6 @@ def kpss(
 
     ## Args:
     * data: The data to test for a unit root
-    * lags: The number of lags to use in the KPSS regression
     * trend: The trend component to include in the test
 
     ## Returns:
@@ -68,7 +64,7 @@ def kpss(
         category=DeprecationWarning,
     )
 
-    res = KPSS(y=data, trend=trend, lags=lags)
+    res = KPSS(y=data, trend=trend, lags=None)
 
     return {
         "nobs": res.nobs,
@@ -273,24 +269,22 @@ def validate_lags(
         raise ValueError(f"Requested lag is too large for sample size nobs={nobs}: {lags}")
 
 
-def _run_tests_single_lag(
+def _run_tests(
     data: pd.Series,
     *,
     date: datetime.date,
     window_start: datetime.time,
     frequency: str,
-    lag: int,
     trends: list[Trend],
 ) -> list[dict[str, Any]]:
     """
-    Run ADF and KPSS for one observation window and one lag.
+    Run ADF and KPSS for one observation window.
 
     ## Args:
     * data: The data to test for a unit root
     * date: date the data belongs to
     * window_start: first timestamp of the time window to test
     * frequency: Pandas valid resampling frequency
-    * lag: The number of lags to use in the regression
     * trend: The trend component to include in the test
 
     ## Returns:
@@ -299,7 +293,7 @@ def _run_tests_single_lag(
     records = []
 
     for trend in trends:
-        result = adf(data, lags=lag, trend=trend)
+        result = adf(data, trend=trend)
 
         records.append(
             {
@@ -308,14 +302,13 @@ def _run_tests_single_lag(
                 "frequency": frequency,
                 "test": "ADF",
                 "trend": trend,
-                "lags": lag,
                 "nobs": result["nobs"],
                 "stat": result["stat"],
                 "pvalue": result["pvalue"],
             }
         )
 
-        result = kpss(data, lags=lag, trend=trend)
+        result = kpss(data, trend=trend)
 
         records.append(
             {
@@ -324,53 +317,10 @@ def _run_tests_single_lag(
                 "frequency": frequency,
                 "test": "KPSS",
                 "trend": trend,
-                "lags": lag,
                 "nobs": result["nobs"],
                 "stat": result["stat"],
                 "pvalue": result["pvalue"],
             }
-        )
-
-    return records
-
-
-def _run_tests(
-    data: pd.Series,
-    *,
-    date: datetime.date,
-    window_start: datetime.time,
-    frequency: str,
-    lags: list[int],
-    trends: list[Trend],
-) -> list[dict[str, Any]]:
-    """
-    Run ADF and KPSS for one observation window.
-
-    ## Args:
-    * data: The data to test for a unit root
-    * date: Date the data belongs to
-    * window_start: First timestamp of the time window to test
-    * frequency: Pandas valid resampling frequency
-    * lags: The number of lags to use in the regression
-    * trends: Trend specifications to test
-
-    ## Returns:
-    * records: List of records of the tests
-    """
-    validate_lags(nobs=len(data), lags=lags)
-
-    records = []
-
-    for lag in tqdm(lags, desc="lags", leave=False):
-        records.extend(
-            _run_tests_single_lag(
-                data,
-                date=date,
-                window_start=window_start,
-                frequency=frequency,
-                lag=lag,
-                trends=trends,
-            )
         )
 
     return records
@@ -381,7 +331,7 @@ def run_stationarity_tests(
     *,
     window: Literal["daily", "hourly"] = "daily",
     trends: list[Trend] = DEFAULT_TRENDS,
-    freq_lags_dict: dict[str, list[int]],
+    frequencies: list[str],
 ) -> pd.DataFrame:
     """
     Run ADF and KPSS tests over daily or hourly windows.
@@ -404,7 +354,7 @@ def run_stationarity_tests(
 
     records = []
 
-    for frequency, lags in tqdm(freq_lags_dict.items(), desc="frequency"):
+    for frequency in tqdm(frequencies, desc="frequency"):
         for date, window_start, data in tqdm(windows, desc="date", leave=False):
             prepared = prepare_series(
                 data,
@@ -420,7 +370,6 @@ def run_stationarity_tests(
                     date=date,
                     window_start=window_start,
                     frequency=frequency,
-                    lags=lags,
                     trends=trends,
                 )
             )
@@ -436,7 +385,7 @@ def save(
     window: Literal["daily", "hourly"],
 ) -> None:
     """
-    Save each frequency/lag combination to its own parquet file.
+    Save each combination to its own parquet file.
 
     ## Args:
     *
@@ -444,22 +393,22 @@ def save(
     ## Returns:
     *
     """
-    required = {"frequency", "lags"}
+    required = {"frequency"}
 
     if not required.issubset(results.columns):
         raise ValueError(f"Missing columns: {required - set(results.columns)}")
 
     root = config.RES_EXP_DIR / ticker / "stationarity"
 
-    for (frequency, n_lags), group in results.groupby(
-        ["frequency", "lags"],
+    for frequency, group in results.groupby(
+        ["frequency"],
         sort=False,
     ):
-        filename = f"{name}_stationarity_{window}_freq_{frequency}_lags_{n_lags}.parquet"
+        filename = f"{name}_stationarity_{window}_freq_{frequency}.parquet"
         path = root / filename
 
         path.parent.mkdir(parents=True, exist_ok=True)
-        group.drop(columns=["frequency", "lags"]).to_parquet(path, index=False)
+        group.drop(columns=["frequency"]).to_parquet(path, index=False)
 
 
 def load(
@@ -468,10 +417,9 @@ def load(
     name: str,
     window: Literal["daily", "hourly"],
     frequency: str,
-    n_lags: int,
 ) -> pd.DataFrame:
     """
-    Load one frequency/lag stationarity result.
+    Load one frequency stationarity result.
 
     ## Args:
     *
@@ -480,7 +428,7 @@ def load(
     *
     """
     root = config.RES_EXP_DIR / ticker / "stationarity"
-    filename = f"{name}_stationarity_{window}_freq_{frequency}_lags_{n_lags}.parquet"
+    filename = f"{name}_stationarity_{window}_freq_{frequency}.parquet"
 
     df = pd.read_parquet(root / filename)
     df = df.set_index(["date"])
@@ -493,7 +441,7 @@ def main(
     name: str,
     *,
     window: Literal["daily", "hourly"],
-    freq_lags_dict: dict[str, list[int]],
+    frequencies: list[str],
     dates_to_exclude: list[datetime.date],
 ):
     s = load_filtered_parquet(
@@ -501,7 +449,7 @@ def main(
         dates_to_exclude=dates_to_exclude,
     )
 
-    results = run_stationarity_tests(s, window=window, freq_lags_dict=freq_lags_dict)
+    results = run_stationarity_tests(s, window=window, frequencies=frequencies)
 
     save(
         results,
