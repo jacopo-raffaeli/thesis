@@ -501,7 +501,7 @@ def main(
         dates_to_exclude=dates_to_exclude,
     )
 
-    results = run_stationarity_tests(s, freq_lags_dict=freq_lags_dict)
+    results = run_stationarity_tests(s, window=window, freq_lags_dict=freq_lags_dict)
 
     save(
         results,
