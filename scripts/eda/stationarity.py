@@ -47,17 +47,24 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-FREQ_LAGS_DICT_DAILY: dict[str, list[int]] = {
-    "1s": [1800, 3600, 7200],
-}
+FREQUENCIES_DAILY: list[str] = [
+    "1s",
+    "10s",
+    "30s",
+    "60s",
+    "300s",
+    "600s",
+    "1800s",
+    "3600s",
+]
 
-FREQ_LAGS_DICT_HOURLY: dict[str, list[int]] = {
-    "1s": [10, 30, 60, 300, 600, 900, 1800],
-}
+FREQUENCIES_HOURLY: list[str] = [
+    "1s",
+]
 
-FREQ_LAGS_DICT: dict[str, dict[str, list[int]]] = {
-    "daily": FREQ_LAGS_DICT_DAILY,
-    "hourly": FREQ_LAGS_DICT_HOURLY,
+FREQUENCIES_DICT: dict[str, list[str]] = {
+    "daily": FREQUENCIES_DAILY,
+    "hourly": FREQUENCIES_HOURLY,
 }
 
 
@@ -72,7 +79,7 @@ def main():
         ticker=args.ticker,
         name=args.name,
         window=args.window,
-        freq_lags_dict=FREQ_LAGS_DICT[args.window],
+        frequencies=FREQUENCIES_DICT[args.window],
         dates_to_exclude=dates_to_exclude,
     )
 
