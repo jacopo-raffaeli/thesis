@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from IPython.display import display
+from matplotlib.ticker import PercentFormatter
 
 from thesis_project import config
 
@@ -587,10 +588,11 @@ def plot_execution_improvement_distributions(
 
         ax.legend(loc="best")
 
-    # axes[0].set_ylabel("Probability")
+    axes[0].set_ylabel("Frequency")
 
-    # for ax in axes:
-    #     ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    for ax in axes:
+        ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+        ax.set_yscale("log")
 
     title = "Execution Improvement Distribution by Status"
     if label is not None:
@@ -662,10 +664,11 @@ def plot_execution_improvement_overall(
 
         ax.legend(loc="best")
 
-    # axes[0].set_ylabel("Probability")
+    axes[0].set_ylabel("Frequency")
 
-    # for ax in axes:
-    #     ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    for ax in axes:
+        ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+        ax.set_yscale("log")
 
     title = "Overall Execution Improvement Distribution"
     if label is not None:
