@@ -29,6 +29,11 @@ def add_fut_switch_dates(ax: Axes, ticker: config.FutTicker, index: pd.DatetimeI
             ax.axvline(date, linestyle="--", linewidth=0.5, color="black", label=label)  # type: ignore
 
 
+def format_ax(ax: Axes):
+    format_legend(ax)
+    format_spines(ax)
+
+
 def format_legend(ax: Axes):
     ax.legend(**config.PLT_LEGEND)
 
