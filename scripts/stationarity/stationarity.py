@@ -52,8 +52,8 @@ FREQUENCIES_DAILY: list[str] = [
     "10s",
     "30s",
     "60s",
-    "300s",
-    "600s",
+    # "300s",
+    # "600s",
 ]
 
 FREQUENCIES_HOURLY: list[str] = [
