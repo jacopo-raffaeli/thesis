@@ -310,6 +310,8 @@ DEFAULT_EXCLUDED_DATES: dict[DateType, tuple[int, int] | None] = {
 # PLOTTING
 # ==============================================================================
 
+PLT_SIZE = (8, 4)
+
 
 # Matplotlib.pyplot global settings
 def default_plt():
