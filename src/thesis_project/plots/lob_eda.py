@@ -8,7 +8,7 @@ import pandas as pd
 from thesis_project import config, utils
 from thesis_project.dataset.data import BASE_FEATURES
 from thesis_project.utils.misc import naive_dates
-from thesis_project.utils.plots import _add_ctd_switch_dates, _add_fut_switch_dates
+from thesis_project.utils.plots import add_ctd_switch_dates, add_fut_switch_dates
 
 # ==============================================================================
 # Prices
@@ -76,14 +76,12 @@ def mid_price_ts(
     ax.spines[["top", "right"]].set_visible(False)
 
     if role == "ctd":
-        min_date = data.index.min().date()
-        max_date = data.index.max().date()
-        _add_ctd_switch_dates(ax, ticker, min_date, max_date)
+        assert isinstance(data.index, pd.DatetimeIndex)
+        add_ctd_switch_dates(ax, ticker, data.index)
 
     if role == "fut":
-        min_date = data.index.min().date()
-        max_date = data.index.max().date()
-        _add_fut_switch_dates(ax, ticker, min_date, max_date)
+        assert isinstance(data.index, pd.DatetimeIndex)
+        add_fut_switch_dates(ax, ticker, data.index)
 
     plt.legend(loc="lower right", frameon=True, framealpha=1, facecolor="white", edgecolor="none")
     plt.tight_layout()
