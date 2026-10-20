@@ -312,20 +312,23 @@ DEFAULT_EXCLUDED_DATES: dict[DateType, tuple[int, int] | None] = {
 
 PLT_SIZE = (8, 4)
 
+PLT_LEGEND = {
+    "frameon": True,
+    "framealpha": 1,
+    "facecolor": "white",
+    "edgecolor": "none",
+}
 
-# Matplotlib.pyplot global settings
+PLT_STYLE = "seaborn-v0_8-paper"
+
+PLT_RCPARAMS = {
+    "savefig.dpi": 300,
+    "savefig.bbox": "tight",
+    "savefig.format": "png",
+}
+
+
 def default_plt():
     plt.rcdefaults()
-    plt.style.use("seaborn-v0_8-paper")
-    plt.rcParams.update(
-        {
-            "savefig.dpi": 300,
-            "savefig.bbox": "tight",
-            "savefig.format": "png",
-        }
-    )
-
-
-# Apply default settings
-def default():
-    default_plt()
+    plt.style.use(PLT_STYLE)
+    plt.rcParams.update(PLT_RCPARAMS)
