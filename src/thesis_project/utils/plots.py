@@ -31,3 +31,7 @@ def add_fut_switch_dates(ax: Axes, ticker: config.FutTicker, index: pd.DatetimeI
 
 def format_legend(ax: Axes):
     ax.legend(**config.PLT_LEGEND)
+
+
+def format_spines(ax: Axes):
+    ax.spines[["top", "right"]].set_visible(False)
