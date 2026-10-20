@@ -4,12 +4,11 @@ from typing import Iterable, get_args
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib.axes import Axes
 
 from thesis_project import config, utils
 from thesis_project.dataset.data import BASE_FEATURES
-from thesis_project.utils.io import load_fut_rollover_dates
 from thesis_project.utils.misc import naive_dates
+from thesis_project.utils.plots import _add_ctd_switch_dates, _add_fut_switch_dates
 
 # ==============================================================================
 # Prices
@@ -89,34 +88,6 @@ def mid_price_ts(
     plt.legend(loc="lower right", frameon=True, framealpha=1, facecolor="white", edgecolor="none")
     plt.tight_layout()
     plt.show()
-
-
-def _add_ctd_switch_dates(
-    ax: Axes, ticker: config.FutTicker, min_date: datetime.date, max_date: datetime.date
-):
-    from thesis_project.utils.io import load_ctd_switch_dates
-
-    dates = load_ctd_switch_dates(ticker)
-    labeled = False
-
-    for date in dates:
-        if min_date <= date <= max_date:
-            label = "CTD Switch Date" if not labeled else "_nolegend_"
-            labeled = True
-            ax.axvline(date, linestyle="--", linewidth=0.5, color="black", label=label)  # type: ignore
-
-
-def _add_fut_switch_dates(
-    ax: Axes, ticker: config.FutTicker, min_date: datetime.date, max_date: datetime.date
-):
-    dates = load_fut_rollover_dates(ticker)
-    labeled = False
-
-    for date in dates:
-        if min_date <= date <= max_date:
-            label = f"{ticker.upper()} Switch Date" if not labeled else "_nolegend_"
-            labeled = True
-            ax.axvline(date, linestyle="--", linewidth=0.5, color="black", label=label)  # type: ignore
 
 
 # ==============================================================================
