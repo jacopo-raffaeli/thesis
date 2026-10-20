@@ -4,25 +4,12 @@ from typing import Iterable, get_args
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.axes import Axes
 
 from thesis_project import config, utils
 from thesis_project.dataset.data import BASE_FEATURES
+from thesis_project.utils.io import load_fut_rollover_dates
 from thesis_project.utils.misc import naive_dates
-
-# TODO:
-# Define a proper label for y-axis when price/100 is shown
-
-# TODO:
-# Evaluate if and what pieces of code are worth to be resued in the script
-
-# TODO:
-# Define a 'generic' signature for the functions:
-# - When to plot a single role or both (ctd, fut)
-# - An easy way to pass typical auxiliar parameters like:
-#   - resample freq
-#   - time window
-#   - dates
-
 
 # ==============================================================================
 # Prices
@@ -68,6 +55,7 @@ def mid_price_ts(
     role: config.AssetRole,
     window: tuple[datetime.time, datetime.time] | None = None,
     dates: list[datetime.date] | None = None,
+    resample_freq: str = "1h",
 ):
     fig, ax = plt.subplots(figsize=(8, 4))
 
@@ -78,19 +66,57 @@ def mid_price_ts(
         time_window=window,
         dates_to_include=dates,
     )
-    data = data.resample("5min").last()
+    data = data.resample(resample_freq).last()
 
-    ax.plot(data, label=name.replace("_", " ").title(), linewidth=0.7, color="black")
+    ax.plot(data, label=name.replace("_", " ").title(), linewidth=1, color="tab:blue")
 
     ax.set_xlabel("Time")
     ax.set_ylabel("Price")
-    ax.set_title(f"{ticker.upper()} {role.upper()} Mid Price")
+    # ax.set_title(f"{ticker.upper()} {role.upper()} Mid Price")
 
     ax.spines[["top", "right"]].set_visible(False)
 
-    plt.legend(loc="lower right")
+    if role == "ctd":
+        min_date = data.index.min().date()
+        max_date = data.index.max().date()
+        _add_ctd_switch_dates(ax, ticker, min_date, max_date)
+
+    if role == "fut":
+        min_date = data.index.min().date()
+        max_date = data.index.max().date()
+        _add_fut_switch_dates(ax, ticker, min_date, max_date)
+
+    plt.legend(loc="lower right", frameon=True, framealpha=1, facecolor="white", edgecolor="none")
     plt.tight_layout()
     plt.show()
+
+
+def _add_ctd_switch_dates(
+    ax: Axes, ticker: config.FutTicker, min_date: datetime.date, max_date: datetime.date
+):
+    from thesis_project.utils.io import load_ctd_switch_dates
+
+    dates = load_ctd_switch_dates(ticker)
+    labeled = False
+
+    for date in dates:
+        if min_date <= date <= max_date:
+            label = "CTD Switch Date" if not labeled else "_nolegend_"
+            labeled = True
+            ax.axvline(date, linestyle="--", linewidth=0.5, color="black", label=label)  # type: ignore
+
+
+def _add_fut_switch_dates(
+    ax: Axes, ticker: config.FutTicker, min_date: datetime.date, max_date: datetime.date
+):
+    dates = load_fut_rollover_dates(ticker)
+    labeled = False
+
+    for date in dates:
+        if min_date <= date <= max_date:
+            label = f"{ticker.upper()} Switch Date" if not labeled else "_nolegend_"
+            labeled = True
+            ax.axvline(date, linestyle="--", linewidth=0.5, color="black", label=label)  # type: ignore
 
 
 # ==============================================================================
@@ -331,6 +357,7 @@ if __name__ == "__main__":
     min_time = datetime.time(9, 0, 0)
     max_time = datetime.time(17, 0, 0)
     window = (min_time, max_time)
+    resample_freq = "10min"
 
     # Dates settings
     min_date = datetime.date(2022, 8, 1)
@@ -338,4 +365,8 @@ if __name__ == "__main__":
     dates = [min_date + datetime.timedelta(days=i) for i in range((max_date - min_date).days + 1)]
 
     for role in get_args(config.AssetRole):
-        spread_bp(ticker, role, window=None, dates=None, resample_freq="1h")
+        mid_price_ts(ticker, role, window, resample_freq=resample_freq)
+        break
+
+    # for role in get_args(config.AssetRole):
+    #     spread_bp(ticker, role, window=None, dates=None, resample_freq="1h")
