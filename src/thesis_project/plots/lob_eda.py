@@ -1,65 +1,37 @@
 import datetime
-from typing import Iterable, get_args
+from typing import get_args
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 from thesis_project import config, utils
 from thesis_project.dataset.data import BASE_FEATURES
 from thesis_project.utils.misc import naive_dates
-from thesis_project.utils.plots import add_ctd_switch_dates, add_fut_switch_dates
+from thesis_project.utils.plots import (
+    add_ctd_switch_dates,
+    add_fut_switch_dates,
+    format_legend,
+    format_spines,
+)
 
 # ==============================================================================
-# Prices
+# Mid Prices
 # ==============================================================================
 
 
-def price_ts(
-    ticker: config.FutTicker,
-    role: config.AssetRole,
-    levels: Iterable[int] = (1,),
-    sides: Iterable[config.LobSide] = ("bid", "ask"),
-    window: tuple[datetime.time, datetime.time] | None = None,
-    dates: list[datetime.date] | None = None,
-):
-    fig, ax = plt.subplots(figsize=(8, 4))
-
-    for level in levels:
-        for side in sides:
-            name = f"{role}_{side}_price_{level}"
-            path = BASE_FEATURES[name].path
-            data = utils.io.load_filtered_parquet(
-                path,
-                time_window=window,
-                dates_to_include=dates,
-            )
-            data = data.resample("5min").last()
-
-            ax.plot(data, label=name.replace("_", " ").title(), linewidth=0.7)
-
-    ax.set_xlabel("Time")
-    ax.set_ylabel("Price")
-    ax.set_title(f"{ticker.upper()} {role.upper()} Prices")
-
-    ax.spines[["top", "right"]].set_visible(False)
-
-    plt.legend(loc="lower right")
-    plt.tight_layout()
-    plt.show()
-
-
-def mid_price_ts(
+def mid_price_plot(
     ticker: config.FutTicker,
     role: config.AssetRole,
     window: tuple[datetime.time, datetime.time] | None = None,
     dates: list[datetime.date] | None = None,
     resample_freq: str = "1h",
+    save: bool = False,
 ):
-    fig, ax = plt.subplots(figsize=(8, 4))
-
     name = f"{role}_mid_price"
     path = BASE_FEATURES[name].path
+
     data = utils.io.load_filtered_parquet(
         path,
         time_window=window,
@@ -67,13 +39,13 @@ def mid_price_ts(
     )
     data = data.resample(resample_freq).last()
 
-    ax.plot(data, label=name.replace("_", " ").title(), linewidth=1, color="tab:blue")
+    config.default_plt()
+    fig, ax = plt.subplots(figsize=config.PLT_SIZE)
+    ax.plot(data, label=name.replace("_", " ").title(), **config.PLOT_DEFAULTS)
 
     ax.set_xlabel("Time")
     ax.set_ylabel("Price")
     # ax.set_title(f"{ticker.upper()} {role.upper()} Mid Price")
-
-    ax.spines[["top", "right"]].set_visible(False)
 
     if role == "ctd":
         assert isinstance(data.index, pd.DatetimeIndex)
@@ -83,8 +55,17 @@ def mid_price_ts(
         assert isinstance(data.index, pd.DatetimeIndex)
         add_fut_switch_dates(ax, ticker, data.index)
 
-    plt.legend(loc="lower right", frameon=True, framealpha=1, facecolor="white", edgecolor="none")
-    plt.tight_layout()
+    format_spines(ax)
+    format_legend(ax)
+    ax.legend(loc="lower right")
+    fig.tight_layout()
+
+    if save:
+        root = config.RES_FIG_DIR / ticker
+        name = f"{role}_mid_price_plot.pdf"
+        path = root / name
+        fig.savefig(path)
+
     plt.show()
 
 
@@ -93,54 +74,21 @@ def mid_price_ts(
 # ==============================================================================
 
 
-def size_ts(
-    ticker: config.FutTicker,
-    role: config.AssetRole,
-    levels: Iterable[int] = (1,),
-    sides: Iterable[config.LobSide] = ("bid", "ask"),
-    window: tuple[datetime.time, datetime.time] | None = None,
-    dates: list[datetime.date] | None = None,
-    resample_freq: str = "1h",
-):
-    fig, ax = plt.subplots(figsize=(8, 4))
-
-    for level in levels:
-        for side in sides:
-            name = f"{role}_{side}_size_{level}"
-            path = BASE_FEATURES[name].path
-            data = utils.io.load_filtered_parquet(
-                path,
-                time_window=window,
-                dates_to_include=dates,
-            )
-            data = data.resample(resample_freq).last()
-
-            ax.plot(data, label=name.replace("_", " ").title(), linewidth=0.7)
-
-    ax.set_xlabel("Time")
-    ax.set_ylabel("Size")
-    ax.set_title(f"{ticker.upper()} {role.upper()} Prices")
-
-    ax.spines[["top", "right"]].set_visible(False)
-
-    plt.legend(loc="lower right")
-    plt.tight_layout()
-    plt.show()
-
-
 # ==============================================================================
 # Spreads
 # ==============================================================================
 
 
-def spread_ts(
+def spread_plot(
     ticker: config.FutTicker,
     role: config.AssetRole,
     window: tuple[datetime.time, datetime.time] | None = None,
     dates: list[datetime.date] | None = None,
     resample_freq: str = "1h",
+    save: bool = False,
 ):
-    fig, ax = plt.subplots(figsize=(8, 4))
+    config.default_plt()
+    fig, ax = plt.subplots(figsize=config.PLT_SIZE)
 
     name = f"{role}_spread"
     path = BASE_FEATURES[name].path
@@ -150,29 +98,35 @@ def spread_ts(
         dates_to_include=dates,
     )
     data = data.resample(resample_freq).last()
+    # data = data * 100
 
-    ax.plot(data, label=name.replace("_", " ").title(), linewidth=0.7, color="black")
+    ax.plot(data, label=name.replace("_", " ").title(), **config.PLOT_DEFAULTS)
 
     ax.set_xlabel("Time")
-    ax.set_ylabel("Price")
-    ax.set_title(f"{ticker.upper()} {role.upper()} Spread")
+    ax.set_ylabel("Spread")
+    # ax.set_title(f"{ticker.upper()} {role.upper()} Spread")
 
-    ax.spines[["top", "right"]].set_visible(False)
+    format_spines(ax)
+    format_legend(ax)
+    ax.legend(loc="best")
+    fig.tight_layout()
 
-    plt.legend(loc="best")
-    plt.tight_layout()
+    if save:
+        root = config.RES_FIG_DIR / ticker
+        name = f"{role}_spread_plot.pdf"
+        path = root / name
+        fig.savefig(path)
+
     plt.show()
 
 
-def spread_ts_mean(
+def spread_plot_mean(
     ticker: config.FutTicker,
     role: config.AssetRole,
     window: tuple[datetime.time, datetime.time] | None = None,
     dates: list[datetime.date] | None = None,
     resample_freq: str = "1h",
 ):
-    fig, ax = plt.subplots(figsize=(8, 4))
-
     name = f"{role}_spread"
     path = BASE_FEATURES[name].path
 
@@ -198,6 +152,9 @@ def spread_ts_mean(
         format="%H:%M:%S",
     )
 
+    config.default_plt()
+    fig, ax = plt.subplots(figsize=config.PLT_SIZE)
+
     ax.plot(
         x,
         mean.values,  # type: ignore
@@ -209,7 +166,7 @@ def spread_ts_mean(
         x,
         mean.values - std.values,  # type: ignore
         mean.values + std.values,  # type: ignore
-        alpha=0.4,
+        alpha=0.2,
     )
 
     # x-axis
@@ -217,14 +174,15 @@ def spread_ts_mean(
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S"))
 
     # y-axis
-    ax.set_ylabel("Price")
+    ax.set_ylabel("Spread")
 
-    # Figure
-    ax.set_title(f"{ticker.upper()} {role.upper()} Spread")
-    ax.spines[["top", "right"]].set_visible(False)
-
+    # figure
+    # ax.set_title(f"{ticker.upper()} {role.upper()} Spread")
+    format_spines(ax)
+    format_legend(ax)
     ax.legend(loc="best")
-    plt.tight_layout()
+    fig.tight_layout()
+
     plt.show()
 
 
@@ -246,11 +204,8 @@ def spread_hist(
     )
     data = data.resample(resample_freq).last()
 
-    ax.hist(
-        data,
-        label=name.replace("_", " ").title(),
-        bins=100,
-    )
+    config.default_plt()
+    ax.hist(data, label=name.replace("_", " ").title(), bins="fd", density=True)
 
     ax.set_xlabel("Price")
     ax.set_ylabel("Count")
@@ -269,47 +224,74 @@ def spread_bp(
     window: tuple[datetime.time, datetime.time] | None = None,
     dates: list[datetime.date] | None = None,
     resample_freq: str = "1h",
+    save: bool = False,
 ):
-    fig, ax = plt.subplots(figsize=(10, 4))
-
     # Load data
     name = f"{role}_spread"
     path = BASE_FEATURES[name].path
+
     data = utils.io.load_filtered_parquet(
         path,
         time_window=window,
         dates_to_include=dates,
     )
+    data.round(2)
+    data = data * 100
 
     assert isinstance(data.index, pd.DatetimeIndex)
-    bucket = data.index.tz_localize(None).floor(resample_freq).time
-    grouped = data.groupby(bucket)
 
-    times = list(grouped.groups.keys())
-    values = [group.to_numpy() for _, group in grouped]
+    # Group observations by intraday time bucket
+    bucket = data.index.tz_localize(None).floor(resample_freq).time
+    grouped = data.groupby(bucket, sort=True)
+
+    times = []
+    values = []
+
+    for time, group in grouped:
+        v = group.to_numpy().ravel()
+        v = v[np.isfinite(v)]
+
+        if len(v) > 0:
+            times.append(time)
+            values.append(v)
+
+    # Plot
+    fig, ax = plt.subplots(figsize=(12, 4))
 
     ax.boxplot(
         values,
         positions=range(len(values)),
         widths=0.6,
+        showfliers=False,
+        patch_artist=True,
+        boxprops={"facecolor": "white", "edgecolor": "black"},
+        medianprops={
+            "color": "black",
+            # "linewidth": 1
+        },
     )
 
     # x-axis
     ax.set_xlabel("Time")
     ax.set_xticks(range(len(times)))
     ax.set_xticklabels(
-        [t.strftime("%H:%M:%S") for t in times],  # type: ignore
-        rotation=45,
+        [t.strftime("%H:%M") for t in times],
+        # rotation=45,
     )
 
     # y-axis
-    ax.set_ylabel("Price")
+    ax.set_ylabel("Spread (bp)")
 
     # Figure
-    ax.set_title(f"{ticker.upper()} {role.upper()} Spread")
-    ax.spines[["top", "right"]].set_visible(False)
+    format_spines(ax)
 
-    plt.tight_layout()
+    if save:
+        root = config.RES_FIG_DIR / ticker
+        name = f"{role}_spread_bp.pdf"
+        path = root / name
+        fig.savefig(path)
+
+    fig.tight_layout()
     plt.show()
 
 
@@ -324,9 +306,9 @@ if __name__ == "__main__":
 
     # Time settings
     min_time = datetime.time(9, 0, 0)
-    max_time = datetime.time(17, 0, 0)
+    max_time = datetime.time(17, 30, 0)
     window = (min_time, max_time)
-    resample_freq = "10min"
+    resample_freq = "30min"
 
     # Dates settings
     min_date = datetime.date(2022, 8, 1)
@@ -334,8 +316,9 @@ if __name__ == "__main__":
     dates = [min_date + datetime.timedelta(days=i) for i in range((max_date - min_date).days + 1)]
 
     for role in get_args(config.AssetRole):
-        mid_price_ts(ticker, role, window, resample_freq=resample_freq)
-        break
+        spread_bp(ticker, role, window, resample_freq=resample_freq, save=True)
+        # break
 
     # for role in get_args(config.AssetRole):
-    #     spread_bp(ticker, role, window=None, dates=None, resample_freq="1h")
+    #     spread_bp(ticker, role, window=None, dates=None, resample_freq="5min")
+    #     break

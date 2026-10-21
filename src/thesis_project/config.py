@@ -327,6 +327,11 @@ PLT_RCPARAMS = {
     "savefig.format": "png",
 }
 
+PLOT_DEFAULTS = {
+    "linewidth": 1,
+    "color": "tab:blue",
+}
+
 
 def default_plt():
     plt.rcdefaults()
