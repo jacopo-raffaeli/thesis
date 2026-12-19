@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 import time
 from pathlib import Path
 from typing import Dict
@@ -12,7 +11,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
-from thesis_project import config as global_config
+from thesis_project import utils
 
 from .data_paths import DataPathsConfig, get_data_paths
 from .data_pipeline import prepare_analysis_data
@@ -45,29 +44,9 @@ def validate_data_structure(data: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
-def generate_run_name(config: AnalysisConfig) -> int:
-    """Generate next incremental run number."""
-    if config.output_path is None:
-        raise ValueError("config.output_path must be set")
-
-    config.output_path.mkdir(parents=True, exist_ok=True)
-
-    existing_runs = []
-    for item in config.output_path.iterdir():
-        if item.is_dir():
-            try:
-                item_num = item.name.split("_")[-1]
-                existing_runs.append(int(item_num))
-            except ValueError:
-                pass
-
-    return max(existing_runs) + 1 if existing_runs else 1
-
-
 def save_config_snapshot(
     config: AnalysisConfig,
     run_dir: Path,
-    run_num: int,
     data_paths: DataPathsConfig,
 ) -> None:
     """Save config and data paths to JSON for reproducibility."""
@@ -97,7 +76,7 @@ def save_config_snapshot(
     with open(config_path, "w") as f:
         json.dump(config_dict, f, indent=2)
 
-    logger.info("Configuration settings saved: %s", config_path.relative_to(global_config.ROOT))
+    logger.info("Configuration settings saved: %s", config_path.as_posix())
 
 
 def _compute_tuple_metrics(
@@ -270,27 +249,19 @@ def run_analysis(config: AnalysisConfig) -> pd.DataFrame:
     # Get data paths
     data_paths = get_data_paths(config.ticker)
 
-    # Generate run number
-    run_num = generate_run_name(config)
-    assert config.output_path is not None
-    run_dir = config.output_path / f"run_{run_num:03d}"
-    run_dir.mkdir(parents=True, exist_ok=True)
-
-    # Add file handler to log to run-specific file
+    if config.output_path is None:
+        raise ValueError("config.output_path must be set")
+    run_dir = utils.io.create_run_path(config.output_path)
+    run_num = int(run_dir.name.removeprefix("run-"))
     log_file = run_dir / f"run_{run_num:03d}.log"
-    file_handler = logging.FileHandler(log_file)
-    fmt = logging.Formatter(
-        "%(asctime)-23s | %(levelname)-8s | %(filename)-20s:%(lineno)-4d | %(message)s"
-    )
-    file_handler.setFormatter(fmt)
-    logger.addHandler(file_handler)
+    utils.logging.setup_logging(log_file, level=logging.getLogger().getEffectiveLevel())
 
     logger.info("Run number: %s", run_num)
-    logger.info("Output directory: %s", run_dir.relative_to(global_config.ROOT))
-    logger.info("Logging to: %s", log_file.relative_to(global_config.ROOT))
+    logger.info("Output directory: %s", run_dir.as_posix())
+    logger.info("Logging to: %s", log_file.as_posix())
 
     # Save config snapshot with data paths
-    save_config_snapshot(config, run_dir, run_num, data_paths)
+    save_config_snapshot(config, run_dir, data_paths)
 
     # Load data
     targets_df, features_df = prepare_analysis_data(config, config.ticker)
@@ -397,7 +368,6 @@ def run_analysis(config: AnalysisConfig) -> pd.DataFrame:
     assert isinstance(results, list)
     results_df = pd.DataFrame(results)
     results_path = run_dir / "results.parquet"
-    os.makedirs(run_dir, exist_ok=True)
     results_df.to_parquet(results_path, index=False)
 
     print()
@@ -408,7 +378,7 @@ def run_analysis(config: AnalysisConfig) -> pd.DataFrame:
 
             Time elapsed: {time.time() - start_time:.2f} seconds.
             Results shape: {results_df.shape}
-            Saved to: {results_path.relative_to(global_config.ROOT)}
+            Saved to: {results_path.as_posix()}
 
         """
     )

@@ -19,10 +19,6 @@ def compute_week_of_year(idx: pd.DatetimeIndex) -> pd.Series:
     return pd.Series(idx.isocalendar().week.astype(np.int32), index=idx)
 
 
-def compute_week_of_month(idx: pd.DatetimeIndex) -> pd.Series:
-    raise NotImplementedError("To be implemented")
-
-
 def compute_day_of_year(idx: pd.DatetimeIndex) -> pd.Series:
     return pd.Series(idx.dayofyear, index=idx, dtype=np.int16)
 

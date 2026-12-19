@@ -108,7 +108,7 @@ def train(
     #     "mcc": [],
     # }
 
-    for fold, (idx_train, idx_val) in enumerate(splits):
+    for idx_train, idx_val in splits:
         X_train = X.iloc[idx_train]
         X_val = X.iloc[idx_val]
 
@@ -136,10 +136,6 @@ def train(
         elif config_obj.analysis == "importance_cls":
             score = log_loss(y_val.iloc[:, 0], y_val_proba, labels=range(config_obj.n_quantile))
         scores.append(score)
-
-        # fold_metrics = compute_metrics(y_val.iloc[:, 0], y_val_pred)
-        # for k, v in fold_metrics.items():
-        #     metrics[k].append(v)
 
     return scores, best_iterations
 

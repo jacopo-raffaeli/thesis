@@ -80,42 +80,6 @@ BASELINE_TRADING: list[FeatureSpec] = [
 ]
 
 
-# fmt: off
-BASELINE_EXECUTION: list[FeatureSpec] = [
-    FeatureSpec(
-        base_id="ctd_mid_price",
-        transforms=[
-            Identity(
-                lags=[60, 300],
-                keep_original=False,
-            ),
-            Delta(
-                deltas=[60],
-                lags=[60, 300],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_obi_1",
-        transforms=[
-            Identity(),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_bof_1",
-        transforms=[
-            Identity(),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_aof_1",
-        transforms=[
-            Identity(),
-        ],
-    ),
-]
-
-
 MARKET_FEATURES_XGB_CLS: list[FeatureSpec] = [
     FeatureSpec(
         base_id="basis",
@@ -165,120 +129,6 @@ MARKET_FEATURES_XGB_CLS: list[FeatureSpec] = [
     ),
 ]
 
-MARKET_FEATURES_XGB_REG: list[FeatureSpec] = [
-    FeatureSpec(
-        base_id="basis",
-        transforms=[
-            Identity(),
-            Delta(
-                deltas=[60],
-            ),
-            Rolling(
-                stats=["min"],
-                windows=[300, 1800],
-            ),
-            Ratio(
-                references=["hour", "day"],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="irr",
-        transforms=[
-            Identity(),
-            Ratio(
-                references=["hour", "day"],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_spread",
-        transforms=[
-            Identity(),
-            Ratio(
-                references=["hour", "day"]
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_obi_1",
-        transforms=[
-            Identity(),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_obi_3",
-        transforms=[
-            Identity(),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_ofi_3",
-        transforms=[
-            Identity(),
-        ],
-    ),
-]
-
-MARKET_FEATURES_XGB_REG_IT: list[FeatureSpec] = [
-    FeatureSpec(
-        base_id="basis",
-        transforms=[
-            Delta(
-                deltas=[60],
-                lags=[840]
-            ),
-            Rolling(
-                stats=["min"],
-                windows=[300, 1800],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="irr",
-        transforms=[
-            Ratio(
-                references=["hour", "day"],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="ctd_spread",
-        transforms=[
-            Ratio(
-                references=["day"]
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="fut_ofi_1",
-        transforms=[
-            Identity(),
-            Ratio(
-                references=["hour"],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="fut_ofi_2",
-        transforms=[
-            Identity(),
-            Ratio(
-                references=["hour", "day"],
-            ),
-        ],
-    ),
-    FeatureSpec(
-        base_id="fut_ofi_3",
-        transforms=[
-            Identity(),
-            Ratio(
-                references=["hour", "day"],
-            ),
-        ],
-    ),
-]
-
 CALENDAR_FEATURES: list[CalFeatType] = [
     # "hour_of_day",
     # "minute_of_day",
@@ -293,11 +143,8 @@ CALENDAR_ENC_FEATURES: list[CalEncFeatType] = [
 
 MARKET_FEATURE_SETS: dict[str, list[FeatureSpec]] = {
     "dummy": [FeatureSpec(base_id="basis", transforms=[Identity()])],
-    "baseline_trading": BASELINE_TRADING,
     "baseline_execution": BASELINE_TRADING,
     "xgb_cls": MARKET_FEATURES_XGB_CLS,
-    "xgb_reg": MARKET_FEATURES_XGB_REG,
-    "xgb_reg_it": MARKET_FEATURES_XGB_REG_IT,
 }
 
 CALENDAR_FEATURE_SETS: dict[str, list[CalFeatType]] = {

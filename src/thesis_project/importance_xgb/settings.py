@@ -5,6 +5,8 @@ from thesis_project import config as global_config
 from thesis_project.dataset import features_temporal
 from thesis_project.importance_xgb import registry
 
+IMPORTANCE_ANALYSES = ("importance_cls", "importance_reg")
+
 
 @dataclass
 class TransformSpec:
@@ -39,9 +41,11 @@ class AnalysisConfig:
     )
 
     # Date filtering
-    date_filters_offsets: Dict[str, List[int]] = field(
+    date_filters_offsets: dict[global_config.DateType, tuple[int, int] | None] = field(
         default_factory=lambda: {
-            "fut_last_trading_days": [5, 0],
+            "Critical": None,
+            "Rollover": (5, 0),
+            "Extra": None,
         }
     )
 
@@ -160,7 +164,6 @@ class AnalysisConfig:
     # XGBoost
     keep_features_nan: bool = True
     n_quantile: int = 3
-    xgb_importance = "gain"
 
     # Optuna
     optuna_n_seeds: int = 5
@@ -171,10 +174,6 @@ class AnalysisConfig:
 
     # SHAP Analysis
     shap_n_samples = 2500
-
-    # Feature selection
-    patience = 5
-    tol = 1e-3
 
 
 def create_config(**overrides) -> AnalysisConfig:
@@ -216,21 +215,6 @@ def get_xgb_fixed_params(config_obj: AnalysisConfig):
             **common,
             "objective": "reg:squarederror",
             "eval_metric": "rmse",
-        }
-
-    elif config_obj.analysis == "selection":
-        return {
-            **common,
-            "objective": "reg:squarederror",
-            "eval_metric": "rmse",
-            "n_estimators": 3000,
-            "early_stopping_rounds": 50,
-            "learning_rate": 1e-2,
-            "max_depth": 11,
-            "min_child_weight": 5,
-            "lambda": 1e-3,
-            "alpha": 1e-3,
-            "gamma": 1e-3,
         }
 
     raise ValueError(f"Unknown analysis '{config_obj.analysis}'")
@@ -278,13 +262,11 @@ def _validate_samplig_params(config_obj: AnalysisConfig):
 def _validate_training_params(config_obj: AnalysisConfig):
     if not (0 < config_obj.perc_train < 1):
         raise ValueError(
-            f"Invalid sample ratio '{config_obj.perc_train}', " "expected a value in (0,1)"
+            f"Invalid sample ratio '{config_obj.perc_train}', expected a value in (0,1)"
         )
 
     if not (0 < config_obj.perc_val < 1):
-        raise ValueError(
-            f"Invalid sample ratio '{config_obj.perc_val}', " "expected a value in (0,1)"
-        )
+        raise ValueError(f"Invalid sample ratio '{config_obj.perc_val}', expected a value in (0,1)")
 
     if config_obj.perc_train + config_obj.perc_val >= 1:
         raise ValueError(
@@ -296,26 +278,26 @@ def _validate_training_params(config_obj: AnalysisConfig):
 def _validate_horizon(config_obj: AnalysisConfig):
     if config_obj.horizon <= 0:
         raise ValueError(
-            f"Invalid analysis horizon '{config_obj.horizon}', " "expected a positive integer"
+            f"Invalid analysis horizon '{config_obj.horizon}', expected a positive integer"
         )
 
 
 def _validate_n_jobs(n: int):
     if n < -1 or n == 0:
-        raise ValueError(f"Invalid number of jobs '{n}', " "expected a positive integer or -1")
+        raise ValueError(f"Invalid number of jobs '{n}', expected a positive integer or -1")
 
 
 def _validate_n_quantile(config_obj: AnalysisConfig):
     if config_obj.n_quantile < 2:
         raise ValueError(
-            f"Invalid number of quantiles '{config_obj.n_quantile}', " "expected a number >= 2"
+            f"Invalid number of quantiles '{config_obj.n_quantile}', expected a number >= 2"
         )
 
 
 def _validate_n_splits(config_obj: AnalysisConfig):
     if config_obj.n_splits_tscv < 2:
         raise ValueError(
-            f"Invalid number of quantiles '{config_obj.n_splits_tscv}', " "expected a number >= 2"
+            f"Invalid number of quantiles '{config_obj.n_splits_tscv}', expected a number >= 2"
         )
 
 
@@ -390,8 +372,7 @@ def _validate_transform_rolling(params):
     invalid_w = [str(w) for w in windows if type(w) is not int or w <= 0]
     if invalid_w:
         raise ValueError(
-            f"Invalid rolling window values [{', '.join(invalid_w)}], "
-            f"expected positive integers"
+            f"Invalid rolling window values [{', '.join(invalid_w)}], expected positive integers"
         )
 
     invalid_s = [s for s in stats if s not in registry.TRANSFORM_ROLLING_REGISTRY]

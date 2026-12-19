@@ -1,3 +1,4 @@
+import argparse
 import os
 from datetime import datetime
 from functools import partial
@@ -8,17 +9,8 @@ from tqdm import tqdm
 
 from thesis_project import config
 
-# Import config
-# sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-# CONFIGURATION
-DATA_DIR = "./data"
-CASH_DIR = "/processed/daily"
-FUTURE_DIR = "./Documents/IKA"
-CTD_BONDS_FILE = "HCDT_IK1.csv"
 MTS_PROPOSALS_FILE = "mts_proposals.parquet"
 FUTURE_LOB_SUBDIR = "LOB"
-OUTPUT_DIR = "./cache"
 
 # LOB PARAMETERS
 FREQ = config.LOB.freq
@@ -42,7 +34,7 @@ def generate_lob_columns(levels):
     return columns
 
 
-def load_futures_lob(date_str, freq):
+def load_futures_lob(date_str, freq, futures_dir):
     """
     Load and preprocess futures LOB data for a given date.
 
@@ -52,7 +44,7 @@ def load_futures_lob(date_str, freq):
 
     # Build futures LOB file path
     future_file_path = os.path.normpath(
-        os.path.join(FUTURE_DIR, FUTURE_LOB_SUBDIR, f"{date_str}-{date_str}.zip")
+        os.path.join(futures_dir, FUTURE_LOB_SUBDIR, f"{date_str}-{date_str}.zip")
     )
 
     # Load futures LOB data
@@ -105,7 +97,7 @@ def get_ctd_isin(ctd_bonds, date_str):
         return None
 
 
-def load_bond_proposals(year, month_str, day, ctd_isin):
+def load_bond_proposals(year, month_str, day, ctd_isin, proposals_dir):
     """
     Load and preprocess bond proposals for a given date and CTD bond.
 
@@ -116,7 +108,7 @@ def load_bond_proposals(year, month_str, day, ctd_isin):
     # Build bond proposals file path
     date_str = f"{day[0:4]}-{day[4:6]}-{day[6:8]}"
     proposals_path = os.path.normpath(
-        os.path.join(CASH_DIR, str(year), month_str, str(day), MTS_PROPOSALS_FILE)
+        os.path.join(proposals_dir, str(year), month_str, str(day), MTS_PROPOSALS_FILE)
     )
 
     # Load bond proposals data
@@ -258,7 +250,18 @@ def count_active_events(ts, bond_proposals, intervals, levels=10):
     return vals
 
 
-def process_single_day(day, year, month_str, ctd_bonds, freq, levels, lob_columns, output_dir):
+def process_single_day(
+    day,
+    year,
+    month_str,
+    ctd_bonds,
+    freq,
+    levels,
+    lob_columns,
+    output_dir,
+    futures_dir,
+    proposals_dir,
+):
     """
     Process a single day: load data, reconstruct LOB, save outputs.
 
@@ -268,7 +271,7 @@ def process_single_day(day, year, month_str, ctd_bonds, freq, levels, lob_column
     date_str = f"{day[0:4]}-{day[4:6]}-{day[6:8]}"
 
     # Load futures LOB data
-    futures_lob = load_futures_lob(date_str, freq)
+    futures_lob = load_futures_lob(date_str, freq, futures_dir)
     if futures_lob is None:
         return {"success": False, "date": date_str, "error": "futures_load_failed"}
 
@@ -278,7 +281,7 @@ def process_single_day(day, year, month_str, ctd_bonds, freq, levels, lob_column
         return {"success": False, "date": date_str, "error": "ctd_isin_not_found"}
 
     # Load bond proposals
-    bond_proposals = load_bond_proposals(year, month_str, day, ctd_isin)
+    bond_proposals = load_bond_proposals(year, month_str, day, ctd_isin, proposals_dir)
     if bond_proposals is None:
         return {"success": False, "date": date_str, "error": "bond_proposals_failed"}
 
@@ -300,7 +303,16 @@ def process_single_day(day, year, month_str, ctd_bonds, freq, levels, lob_column
     return {"success": True, "date": date_str, "error": None}
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description="Reconstruct daily FBTP and CTD books.")
+    parser.add_argument("--ctd-bonds", required=True, help="CSV of daily CTD assignments")
+    parser.add_argument("--proposals-dir", required=True, help="Parent of year/month/day MTS trees")
+    parser.add_argument("--futures-dir", required=True, help="Parent of the LOB ZIP directory")
+    parser.add_argument("--output-dir", required=True, help="Location for reconstructed books")
+    args = parser.parse_args()
+
+    futures_dir = args.futures_dir
+    proposals_dir = args.proposals_dir
     # Initialize pandarallel (progress_bar=False to avoid interference with tqdm)
     pandarallel.initialize(progress_bar=False, verbose=1)
 
@@ -312,15 +324,14 @@ if __name__ == "__main__":
     levels = LEVELS
 
     # Load CTD bond series
-    ctd_bonds_path = os.path.normpath(os.path.join(DATA_DIR, CTD_BONDS_FILE))
-    ctd_bonds = pd.read_csv(ctd_bonds_path, delimiter=";")
+    ctd_bonds = pd.read_csv(args.ctd_bonds, delimiter=";")
     ctd_bonds["Date"] = pd.to_datetime(ctd_bonds["Date"], format="%d/%m/%Y")
 
     # Generate LOB column names
     LOB_COLUMNS = generate_lob_columns(levels)
 
     # Create output directory
-    output_dir = OUTPUT_DIR
+    output_dir = args.output_dir
     os.makedirs(output_dir, exist_ok=True)
 
     for year in years:
@@ -328,7 +339,7 @@ if __name__ == "__main__":
             month_str = f"{month:02d}"
 
             # Construct month directory path
-            month_dir = os.path.normpath(os.path.join(CASH_DIR, str(year), month_str))
+            month_dir = os.path.normpath(os.path.join(proposals_dir, str(year), month_str))
 
             try:
                 day_list = os.listdir(month_dir)
@@ -341,7 +352,20 @@ if __name__ == "__main__":
 
             for day in tqdm(day_list, desc=f"{year}-{month_str}"):
                 process_single_day(
-                    day, year, month_str, ctd_bonds, freq, levels, LOB_COLUMNS, output_dir
+                    day,
+                    year,
+                    month_str,
+                    ctd_bonds,
+                    freq,
+                    levels,
+                    LOB_COLUMNS,
+                    output_dir,
+                    futures_dir,
+                    proposals_dir,
                 )
 
             print(f"Completed {year}-{month_str}")
+
+
+if __name__ == "__main__":
+    main()

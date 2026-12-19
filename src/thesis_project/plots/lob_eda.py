@@ -5,6 +5,7 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 
 from thesis_project import config, utils
 from thesis_project.dataset.data import BASE_FEATURES
@@ -273,14 +274,20 @@ def spread_bp(
 
     # x-axis
     ax.set_xlabel("Time")
-    ax.set_xticks(range(len(times)))
-    ax.set_xticklabels(
-        [t.strftime("%H:%M") for t in times],
-        # rotation=45,
-    )
+
+    major_pos = [i for i, t in enumerate(times) if t.minute == 0]
+    minor_pos = [i for i, t in enumerate(times) if t.minute != 0]
+
+    ax.set_xticks(major_pos)
+    ax.set_xticklabels([times[i].strftime("%H:%M") for i in major_pos])
+
+    ax.set_xticks(minor_pos, minor=True)
+    ax.tick_params(axis="x", which="major", length=6)
+    ax.tick_params(axis="x", which="minor", length=3, labelbottom=False)
 
     # y-axis
-    ax.set_ylabel("Spread (bp)")
+    ax.set_ylabel("Spread (ticks)")
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 
     # Figure
     format_spines(ax)
@@ -306,7 +313,7 @@ if __name__ == "__main__":
 
     # Time settings
     min_time = datetime.time(9, 0, 0)
-    max_time = datetime.time(17, 30, 0)
+    max_time = datetime.time(19, 0, 0)
     window = (min_time, max_time)
     resample_freq = "30min"
 

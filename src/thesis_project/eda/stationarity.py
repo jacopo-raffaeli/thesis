@@ -9,12 +9,13 @@ import numpy as np
 import pandas as pd
 from arch.unitroot import ADF, KPSS
 from arch.unitroot.unitroot import kpss_crit, mackinnoncrit
+from arch.utility.exceptions import InfeasibleTestException
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 from tqdm.auto import tqdm
 
 from thesis_project import config, utils
-from thesis_project.dataset.data import BASE_FEATURES
+from thesis_project.dataset.data import feature_path
 from thesis_project.utils.io import load_filtered_parquet
 
 Trend = Literal["c", "ct"]
@@ -71,16 +72,25 @@ def kpss(
         message="Lag selection has changed to use a data-dependent method.*",
         category=DeprecationWarning,
     )
-
     res = KPSS(y=data, trend=trend, lags=None)
 
-    return {
-        "nobs": res.nobs,
-        "pvalue": res.pvalue,
-        "lags": res.lags,
-        "stat": res.stat,
-        "critical_values": res.critical_values,
-    }
+    try:
+        return {
+            "nobs": res.nobs,
+            "pvalue": res.pvalue,
+            "lags": res.lags,
+            "stat": res.stat,
+            "critical_values": res.critical_values,
+        }
+
+    except InfeasibleTestException:
+        return {
+            "nobs": res.nobs,
+            "pvalue": np.nan,
+            "lags": np.nan,
+            "stat": np.nan,
+            "critical_values": np.nan,
+        }
 
 
 def adf_critical_values(
@@ -263,25 +273,6 @@ def prepare_series(
     return data
 
 
-def validate_lags(
-    *,
-    nobs: int,
-    lags: list[int],
-) -> None:
-    """
-    Validate that requested lags are feasible for a sample.
-
-    ## Args:
-    * nobs: Series length
-    * lags: lags to use
-    """
-    if any(lag < 0 for lag in lags):
-        raise ValueError("Lags must be non-negative.")
-
-    if any(lag >= nobs for lag in lags):
-        raise ValueError(f"Requested lag is too large for sample size nobs={nobs}: {lags}")
-
-
 def run_tests(
     data: pd.Series,
     *,
@@ -460,7 +451,7 @@ def main(
     dates_to_exclude: list[datetime.date],
 ):
     s = load_filtered_parquet(
-        BASE_FEATURES[name].path,
+        feature_path(name, ticker),
         dates_to_exclude=dates_to_exclude,
     )
 
@@ -477,10 +468,10 @@ def main(
 Window = Literal["daily", "hourly"]
 OUTCOMES = ("Stationary", "Nonstationary", "Conflicting", "Inconclusive")
 OUTCOME_COLORS = {
-    "Stationary": "#4f9374",
-    "Nonstationary": "#b27d55",
-    "Conflicting": "#977bb3",
-    "Inconclusive": "#92999f",
+    "Stationary": "tab:green",
+    "Nonstationary": "tab:red",
+    "Conflicting": "yellow",
+    "Inconclusive": "grey",
 }
 
 
@@ -490,19 +481,21 @@ def _frequency_sort_key(frequency: str) -> float:
 
 def load_results(
     *,
-    root: Path,
-    ticker: str,
+    ticker: config.FutTicker,
     name: str,
     window: Window,
     frequencies: Sequence[str],
 ) -> pd.DataFrame:
     """Load the exact files saved by the stationarity experiment script."""
-    directory = Path(root) / ticker / "stationarity"
     frames = []
     for frequency in frequencies:
-        path = directory / f"{name}_stationarity_{window}_freq_{frequency}.parquet"
-        df = pd.read_parquet(path).reset_index()
-        # Files saved by the experiment script drop the frequency column.
+        df = load(
+            ticker=ticker,
+            name=name,
+            window=window,
+            frequency=frequency,
+        )
+        df = df.reset_index()
         df["frequency"] = frequency
         frames.append(df)
     if not frames:
@@ -513,8 +506,10 @@ def load_results(
 def classify_results(results: pd.DataFrame, alpha: float = 0.05) -> pd.DataFrame:
     """Pair ADF/KPSS tests on identical windows and classify joint outcomes.
 
-    Classification considers both p-values jointly. ADF H0: unit root.
-    KPSS H0: level/trend stationarity. Missing values are marked Missing.
+    Classification considers both p-values jointly.
+    ADF H0: unit root.
+    KPSS H0: level/trend stationarity.
+    Missing values are marked Missing.
     """
     if not 0 < alpha < 1:
         raise ValueError("alpha must lie strictly between zero and one")
@@ -643,7 +638,6 @@ def _finish(fig, out: Path | None):
 
 
 def plot_pvalue_distributions(classified: pd.DataFrame, trend: str, *, out: Path | None = None):
-    """Adapted old histogram grid, one panel per frequency."""
     data = classified.loc[classified["trend"].eq(trend)]
     freqs = _frequencies(data)
     fig, axes = _axes_grid(len(freqs))
@@ -666,6 +660,7 @@ def plot_pvalue_distributions(classified: pd.DataFrame, trend: str, *, out: Path
         ax.set_xlim(0, 1)
         ax.set_xlabel("p-value")
         ax.set_ylabel("Share of windows (%)")
+        ax.set_yscale("log")
         ax.grid(axis="y", alpha=0.2)
     axes[0].legend(frameon=False)
     fig.suptitle(f"ADF / KPSS p-value distributions ({trend})")

@@ -271,7 +271,7 @@ class ExecutionEnv(gym.Env, ABC):
 
         if interval_closing > closing_time:
             raise RuntimeError(
-                "Execution decision interval extends beyond " "the execution episode closing time"
+                "Execution decision interval extends beyond the execution episode closing time"
             )
 
         # Check for limit order fill
@@ -366,9 +366,7 @@ class ExecutionEnv(gym.Env, ABC):
                 raise ValueError("Limit execution requires an execution price")
         else:
             if execution_price is not None:
-                raise ValueError(
-                    f"Execution price must not be provided for " f"'{status}' execution"
-                )
+                raise ValueError(f"Execution price must not be provided for '{status}' execution")
 
             execution_price = self._get_market_execution_price(timestamp)
 
@@ -546,28 +544,18 @@ class ExecutionEnv(gym.Env, ABC):
         dataset_tz = self.dataset.ctd_mid.index.tz
 
         if timestamp.tz != dataset_tz:
-            raise ValueError(
-                f"Execution opening time is not in the expected tz: " f"'{timestamp.tz}'"
-            )
+            raise ValueError(f"Execution opening time is not in the expected tz: '{timestamp.tz}'")
 
         if timestamp not in self.dataset.ctd_mid.index:
-            raise ValueError(f"Execution opening time is not present in dataset: " f"'{timestamp}'")
+            raise ValueError(f"Execution opening time is not present in dataset: '{timestamp}'")
 
         closing_time = timestamp + pd.Timedelta(seconds=self.config.episode_sec)
 
         if closing_time not in self.dataset.ctd_mid.index:
-            raise ValueError(
-                f"Insufficient data for execution horizon opening at " f"'{timestamp}'"
-            )
+            raise ValueError(f"Insufficient data for execution horizon opening at '{timestamp}'")
 
         if timestamp.normalize() != closing_time.normalize():
-            raise ValueError(f"Execution horizon crosses a trading day boundary: " f"'{timestamp}'")
-
-    def init_serial(self):
-        if self.config.reset_mode != "serial":
-            raise ValueError("This method can be called only in serial mode")
-
-        self._serial_index = -1
+            raise ValueError(f"Execution horizon crosses a trading day boundary: '{timestamp}'")
 
     # Side specific
     @property

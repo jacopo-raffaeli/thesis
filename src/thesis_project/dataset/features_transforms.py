@@ -448,9 +448,3 @@ def _validate_references(references: list[str]) -> None:
 
     if any(reference not in get_args(Ratio.RatioReference) for reference in references):
         raise ValueError(f"Ratio references must be in [{Ratio.RatioReference}]")
-
-
-# Transform parsers
-
-
-# The key is the marker appearing immediately after the base ID.

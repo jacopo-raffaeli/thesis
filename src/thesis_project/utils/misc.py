@@ -50,26 +50,6 @@ def round_fut_contracts(
     return fut_contracts.rename("fut_contracts")
 
 
-def compute_eff_cf(
-    ctd_contracts: float | int,
-    fut_contracts: pd.Series | float | int,
-    ctd_face_value: float = config.BTP.contract_size,
-    fut_face_value: float = config.FBTP.contract_size,
-) -> pd.Series | float:
-    if ctd_contracts <= 0:
-        raise ValueError("CTD contracts must be a positive number")
-
-    if isinstance(fut_contracts, int | float) and fut_contracts <= 0:
-        raise ValueError("FUT contracts must be a positive number")
-
-    eff_cf = (fut_contracts * fut_face_value) / (ctd_contracts * ctd_face_value)
-
-    if isinstance(eff_cf, pd.Series):
-        eff_cf.rename("effective_cf")
-
-    return eff_cf
-
-
 def to_series(obj) -> pd.Series:
     if isinstance(obj, pd.Series):
         return obj
@@ -81,10 +61,6 @@ def to_series(obj) -> pd.Series:
     assert isinstance(obj, pd.Series)
 
     return obj
-
-
-def add_seconds_to_time(time: dt.time, seconds: int) -> dt.time:
-    return (dt.datetime.combine(dt.date.today(), time) + dt.timedelta(seconds=seconds)).time()
 
 
 def sub_seconds_to_time(time: dt.time, seconds: int) -> dt.time:

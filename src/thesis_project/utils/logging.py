@@ -1,12 +1,12 @@
 import logging
 from pathlib import Path
 
-DEFAULT_LOG_FORMAT = "%(asctime)-23s | " "%(levelname)-8s | " "%(name)-35s | " "%(message)s"
+DEFAULT_LOG_FORMAT = "%(asctime)-23s | %(levelname)-8s | %(name)-35s | %(message)s"
 
 
 def setup_logging(
     log_file: Path | None = None,
-    level: str = "INFO",
+    level: str | int = "INFO",
 ) -> None:
     """Configure project-wide logging.
 
@@ -22,8 +22,10 @@ def setup_logging(
 
     root_logger = logging.getLogger()
 
-    root_logger.handlers.clear()
-    root_logger.setLevel(level.upper())
+    for handler in root_logger.handlers[:]:
+        root_logger.removeHandler(handler)
+        handler.close()
+    root_logger.setLevel(level.upper() if isinstance(level, str) else level)
 
     formatter = logging.Formatter(DEFAULT_LOG_FORMAT)
 

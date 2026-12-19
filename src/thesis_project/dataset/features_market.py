@@ -1,9 +1,12 @@
+import datetime
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+import pandas as pd
 from natsort import natsorted
 
-from thesis_project.dataset.data import BASE_FEATURES
+from thesis_project import config, utils
+from thesis_project.dataset.data import BASE_FEATURES, feature_path
 from thesis_project.dataset.features_transforms import (
     BaseTransform,
 )
@@ -102,3 +105,22 @@ def validate_feature_specs(specs: list[FeatureSpec]):
                 raise ValueError(f"Duplicate feature '{name}'")
 
             seen.add(name)
+
+
+def load_transformed_feature(
+    spec: FeatureSpec,
+    ticker: config.FutTicker,
+    window: tuple[datetime.time, datetime.time],
+    excluded: list[datetime.date],
+) -> dict[str, pd.Series]:
+    """Load a series and transform it within each session."""
+    series = utils.io.load_filtered_parquet(
+        feature_path(spec.base_id, ticker), time_window=window, dates_to_exclude=excluded
+    )
+    utils.checks.check_s(series)
+    assert isinstance(series.index, pd.DatetimeIndex)
+    grouped = series.groupby(utils.misc.naive_dates(series.index))
+    outputs = {}
+    for transform in spec.transforms:
+        outputs.update(transform.transform(series, grouped, spec.base_id))
+    return outputs

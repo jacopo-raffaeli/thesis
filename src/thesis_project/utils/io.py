@@ -5,26 +5,10 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-import dataframe_image as dfi
 import pandas as pd
 import polars as pl
 
 from thesis_project import config
-
-
-def df_to_png(df: pd.DataFrame, path: Path, filename: str):
-    """
-    Export a DataFrame to png with dataframe_image library
-    It requires chrome.exe on the machine to work
-
-    ## Args:
-    * df: DataFrame to export
-    * path: file output path
-    * filenmae: file output name
-    """
-    path = path / filename
-    path = path.with_suffix(".png")
-    dfi.export(df, path, table_conversion="chrome")
 
 
 def filename_to_date(filename: str) -> datetime.date:
@@ -310,14 +294,14 @@ def load_filtered_parquet(
     dates_to_include: list[datetime.date] | None = None,
     dates_to_exclude: list[datetime.date] | None = None,
 ) -> pd.Series:
-    """"""
+    """Read a single market series, with optional inclusive session filters."""
     idx = config.LOB.index_name
 
     if not path.exists():
-        raise ValueError("")
+        raise ValueError(f"Invalid market series file: {path}")
 
     if not path.is_file():
-        raise ValueError("")
+        raise ValueError(f"Invalid market series file: {path}")
 
     if path.suffix != ".parquet":
         raise ValueError(f"Expected suffix '.parquet', got {path.suffix!r}")
@@ -340,13 +324,17 @@ def load_filtered_parquet(
 
     if time_window is not None:
         min_time, max_time = time_window
-        condition = pl.col(idx).dt.time().is_between(min_time, max_time)
+        clock = pl.col(idx).dt.time()
+        if min_time <= max_time:
+            condition = clock.is_between(min_time, max_time)
+        else:
+            condition = (clock >= min_time) | (clock <= max_time)
         scan = scan.filter(condition)
 
     data = scan.collect().to_pandas().set_index(idx).sort_index()
 
     if len(data.columns) != 1:
-        raise ValueError("")
+        raise ValueError(f"Invalid market series file: {path}")
 
     data = data.squeeze("columns")
 
@@ -386,16 +374,16 @@ def load_lob(
 
 
 def get_run_path(root: Path) -> Path:
-    pattern = re.compile(r"^run-(\d{3})$")
+    pattern = re.compile(r"^run[-_](\d{3})$")
     runs = [
         (int(match.group(1)), path)
         for path in root.iterdir()
-        if path.is_dir() and (match := pattern.match(path.name))
+        if (match := pattern.match(path.name))
     ]
 
     n = max((i for i, _ in runs), default=0) + 1
     if n > 999:
-        raise ValueError
+        raise ValueError(f"No run numbers available under {root}")
 
     path = root / f"run-{n:03d}"
 
@@ -403,10 +391,14 @@ def get_run_path(root: Path) -> Path:
 
 
 def create_run_path(root: Path):
-    path = get_run_path(root)
-    path.mkdir(parents=True, exist_ok=False)
-
-    return path
+    root.mkdir(parents=True, exist_ok=True)
+    while True:
+        path = get_run_path(root)
+        try:
+            path.mkdir()
+        except FileExistsError:
+            continue
+        return path
 
 
 def dump_configs(path: Path, **configs: Any) -> None:

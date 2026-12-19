@@ -8,6 +8,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 
 from thesis_project import config as global_config
+from thesis_project import utils
 from thesis_project.dataset import features_temporal
 from thesis_project.importance_xgb import (
     data_paths,
@@ -115,138 +116,8 @@ def get_lookback_buffer(transforms: settings.TransformSpec | List[settings.Trans
     return offset
 
 
-def filter_time(
-    idx: pd.DatetimeIndex,
-    min_time: str = "09:00:00",
-    max_time: str = "17:00:00",
-) -> pd.DatetimeIndex:
-    """
-    Filter DataFrame by time of day with optional buffer.
-
-    # Args:
-    - idx: Index to filter
-    - min_time: Minimum time to keep
-    - max_time: Maximum time to keep
-    - buffer_seconds: Additional buffer to substract to min_time
-
-    # Return:
-    - Filtered index
-    """
-    if not isinstance(idx, pd.DatetimeIndex):
-        raise TypeError("Index must be a pd.DatetimeIndex")
-
-    min_dt = pd.to_datetime(min_time)
-    min_time_obj = min_dt.time()
-    max_dt = pd.to_datetime(max_time)
-    max_time_obj = max_dt.time()
-    mask = (idx.time >= min_time_obj) & (idx.time <= max_time_obj)
-
-    return idx[mask]
-
-
-def filter_dates(
-    idx: pd.DatetimeIndex,
-    ticker: str,
-    date_filters_offsets: Dict[str, List[int]],
-) -> pd.DatetimeIndex:
-    """
-    Filter DataFrame by structural dates and futures last trading days.
-
-    # Args:
-    - idx: Index to filter
-    - ticker: Asset ticker, either 'fbtp' or 'fbts'
-    - date_filters_offset: Dictionary containing an identifier and the number of days to filter before and after dates of such category
-
-    # Return:
-    - Filtered index
-    """
-    if not isinstance(idx, pd.DatetimeIndex):
-        raise TypeError("DataFrame index must be a DatetimeIndex")
-
-    if ticker not in global_config.DATES_TO_EXCLUDE:
-        raise ValueError(f"{ticker} not found")
-
-    dates_to_exclude_dict = global_config.DATES_TO_EXCLUDE[ticker]
-
-    # Get boundary dates
-    min_date = idx.min().date()
-    max_date = idx.max().date()
-
-    dates_to_filter = set()
-
-    # Structural dates
-    logger.info("Collecting structural dates to filter")
-    for d in dates_to_exclude_dict.get("structural", []):
-        d = pd.Timestamp(d).date()
-
-        if min_date <= d <= max_date:
-            dates_to_filter.add(d)
-
-    # Offset-expanded futures dates
-    logger.info("Collecting futures last trading days to filter with offsets")
-    if "fut_last_trading_days" in date_filters_offsets:
-        before, after = date_filters_offsets["fut_last_trading_days"]
-
-        for d in dates_to_exclude_dict.get("fut_last_trading_days", []):
-            d = pd.Timestamp(d).date()
-            start = d - datetime.timedelta(days=before)
-            end = d + datetime.timedelta(days=after)
-            if end < min_date or start > max_date:
-                continue
-            cur = max(start, min_date)
-            end = min(end, max_date)
-            while cur <= end:
-                dates_to_filter.add(cur)
-                cur += datetime.timedelta(days=1)
-
-    dates_index = pd.Index(idx.date)
-    present_dates = set(dates_index.unique())
-    matched_dates = present_dates & dates_to_filter
-    logger.info("Dates to filter: %d", len(matched_dates))
-
-    if not dates_to_filter:
-        return idx
-
-    logger.info("Dates before filtering: %d", dates_index.nunique())
-    mask = ~dates_index.isin(dates_to_filter)
-    idx = idx[mask]
-
-    assert isinstance(idx, pd.DatetimeIndex)
-    logger.info("Dates after filtering: %d", pd.Index(idx.date).nunique())
-
-    return idx
-
-
 def load_data(name: str, path: Path) -> pd.DataFrame:
-    """
-    Load a single column pd.DataFrame and execute preliminary checks
-
-    # Args:
-    - name: String used to rename the column
-    - path: Path object to the file
-
-    # Return:
-    - Pandas dataframe with the series
-    """
-
-    if not path.exists():
-        raise FileNotFoundError(f"File {path} does not exist")
-
-    if not path.is_file():
-        raise ValueError(f"Path {path} is not a file")
-
-    logger.debug("Loading '%s' from '%s'", name, path.name)
-    df = pd.read_parquet(path)
-
-    if len(df.columns) != 1:
-        raise ValueError(f"File {path} has more than one column")
-
-    assert isinstance(df.index, pd.DatetimeIndex)
-    if not df.index.is_monotonic_increasing:
-        df = df.sort_index()
-
-    df = df.rename(columns={df.columns[0]: name})
-    return df
+    return utils.io.load_filtered_parquet(path).to_frame(name)
 
 
 def build_transforms(
@@ -262,10 +133,28 @@ def build_transforms(
             continue
 
         transform_cls = registry.TRANSFORM_REGISTRY[spec.name]
-        transform = transform_cls(columns=[feature_name], **spec.params)
-        transforms.append((transform, spec))
+        transforms.append((transform_cls, spec))
 
     return transforms
+
+
+def compute_market_transform(transform_cls, spec, df: pd.DataFrame, grouped) -> pd.DataFrame:
+    name = df.columns[0]
+    if spec.name == "ratio":
+        transform = transform_cls(**spec.params)
+        return pd.DataFrame(transform.compute(df[name], grouped[name], name), index=df.index)
+
+    # Model inputs follow the order provided in the experiment settings.
+    series = df[name]
+    outputs = {}
+    if spec.name == "delta":
+        for delta in spec.params["deltas"]:
+            outputs.update(transform_cls(deltas=delta).compute(series, grouped[name], name))
+    else:
+        for window in spec.params["windows"]:
+            transform = transform_cls(windows=window, stats=spec.params["stats"])
+            outputs.update(transform.compute(series, grouped[name], name))
+    return pd.DataFrame(outputs, index=df.index)
 
 
 def apply_lags(df: pd.DataFrame, lags: list[int]) -> pd.DataFrame:
@@ -300,8 +189,11 @@ def preprocess_timestamps(
     min_time, max_time = get_sampling_window(config_obj)
 
     # Filter timestamp series
-    idx_filtered = filter_time(idx, min_time, max_time)
-    idx_filtered = filter_dates(idx_filtered, config_obj.ticker, config_obj.date_filters_offsets)
+    start = datetime.time.fromisoformat(min_time)
+    end = datetime.time.fromisoformat(max_time)
+    idx_filtered = idx[(idx.time >= start) & (idx.time <= end)]
+    excluded = utils.misc.get_dates_to_exclude(config_obj.ticker, config_obj.date_filters_offsets)
+    idx_filtered = idx_filtered[~pd.Index(idx_filtered.date).isin(excluded)]
 
     # Sample timestamps
     idx_sampled = sampling.sample_timestamps(
@@ -346,8 +238,8 @@ def preprocess_target(
     # Compute target transform if enabled
     if not config_obj.use_base_target:
         columns = target_df.columns[0]
-        transform, _ = build_transforms(config_obj.target_transform, columns)[0]
-        target_df = transform.compute(target_df, grouped)
+        transform, spec = build_transforms(config_obj.target_transform, columns)[0]
+        target_df = compute_market_transform(transform, spec, target_df, grouped)
         assert isinstance(target_df.index, pd.DatetimeIndex)
         target_idx_norm = target_df.index.normalize()
         grouped = target_df.groupby(target_idx_norm)
@@ -367,12 +259,10 @@ def preprocess_market_feature(
     idx_sampled: pd.DatetimeIndex,
     dates_sampled: pd.DatetimeIndex,
 ) -> pd.DataFrame:
-    # Load feature
-    feat_df = load_data(feat_name, feat_path)
-
-    # Restrict feature to valid preprocess window
-    min_time, max_time = get_feature_window(config_obj)
-    feat_df = feat_df.between_time(min_time, max_time)
+    min_time, max_time = map(datetime.time.fromisoformat, get_feature_window(config_obj))
+    feat_df = utils.io.load_filtered_parquet(feat_path, time_window=(min_time, max_time)).to_frame(
+        feat_name
+    )
 
     # Filter for dates sampled
     assert isinstance(feat_df.index, pd.DatetimeIndex)
@@ -388,7 +278,7 @@ def preprocess_market_feature(
     # Compute transforms
     derived_blocks = []
     for transform, spec in transforms:
-        derived_df = transform.compute(feat_df, grouped)
+        derived_df = compute_market_transform(transform, spec, feat_df, grouped)
 
         # Apply lags if any
         if spec.lags:
@@ -448,19 +338,15 @@ def preprocess_temporal_features(
     idx_sampled: pd.DatetimeIndex,
     dates_sampled: pd.DatetimeIndex,
 ) -> pd.DataFrame:
-    temporal_features_df = pd.DataFrame(index=idx_sampled)
-
-    # Plain calendar features
-    for name in config_obj.calendar_features:
-        calendar_feature_fn = features_temporal.CALENDAR_FEATURES_REGISTRY[name]
-        temporal_features_df[name] = calendar_feature_fn(idx_sampled)
-
-    # Encoded calendard features
-    for name in config_obj.calendar_features_encoded:
-        calendar_feature_fn = features_temporal.CALENDAR_FEATURES_ENCODED_REGISTRY[name]
-        sin, cos = calendar_feature_fn(idx_sampled)
-        temporal_features_df[f"{name}_sin"] = sin
-        temporal_features_df[f"{name}_cos"] = cos
+    temporal_features_df = pd.concat(
+        [
+            features_temporal.compute_calendar_features(idx_sampled, config_obj.calendar_features),
+            features_temporal.compute_calendar_features_enc(
+                idx_sampled, config_obj.calendar_features_encoded
+            ),
+        ],
+        axis=1,
+    )
 
     # Event based features
     base_path = global_config.DATA_RAW_DIR / config_obj.ticker

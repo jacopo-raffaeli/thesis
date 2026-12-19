@@ -18,19 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 # Data directories
 DATA_DIR = ROOT / "data"
 DATA_RAW_DIR = DATA_DIR / "raw"
-DATA_INT_DIR = DATA_DIR / "interim"
 DATA_PRO_DIR = DATA_DIR / "processed"
 
 # Results directories
 RES_DIR = ROOT / "results"
 RES_FIG_DIR = RES_DIR / "figures"
-RES_TAB_DIR = RES_DIR / "tables"
 RES_EXP_DIR = RES_DIR / "experiments"
-
-# Source directories
-SRC_DIR = ROOT / "src"
-SRC_THESIS_DIR = SRC_DIR / "thesis_project"
-
 
 # ==============================================================================
 # GENERAL
@@ -49,7 +42,6 @@ LobColumn = Literal["price", "size"]
 # Standard settings naming convetions
 ContractMode = Literal["frac", "round"]
 PriceMode = Literal["mid", "quoted"]
-VolumeMode = Literal["ignore", "level", "lob"]
 
 # Standard timeS for fut-ctd joint analysis
 DEFAULT_OPENING_TIME = time(9, 0, 0)
@@ -92,9 +84,6 @@ EUREX = MarketConfig(
     tz=zoneinfo.ZoneInfo("Europe/Berlin"),
 )
 
-MARKETS = {market.name: market for market in [MTS, EUREX]}
-
-
 # ==============================================================================
 # ASSET CONFIG
 # ==============================================================================
@@ -123,14 +112,6 @@ class AssetConfig:
     size_tick: float
     market: MarketConfig
     description: str
-
-    @property
-    def price_tick_euro(self) -> float:
-        return self.contract_size * (self.price_tick_perc / 100)
-
-    @property
-    def scale(self) -> float:
-        return self.contract_size / self.par_value
 
 
 BTP = AssetConfig(
@@ -168,8 +149,6 @@ FBTS = AssetConfig(
     market=EUREX,
     description="Short-Term Euro-BTP Futures",
 )
-
-ASSETS = {asset.symbol: asset for asset in [BTP, FBTP, FBTS]}
 
 ASSET_BY_TICKER_ROLE: dict[tuple[FutTicker, AssetRole], AssetConfig] = {
     ("fbtp", "ctd"): BTP,

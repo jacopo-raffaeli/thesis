@@ -163,7 +163,7 @@ def extract_base_id(
     candidates = [base_id for base_id in BASE_FEATURES if name.startswith(f"{base_id}_")]
 
     if not candidates:
-        raise ValueError(f"Could not extract base feature " f"from '{name}'")
+        raise ValueError(f"Could not extract base feature from '{name}'")
 
     return max(
         candidates,

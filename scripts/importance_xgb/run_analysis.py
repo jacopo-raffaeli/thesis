@@ -1,9 +1,11 @@
 """Feature importance analysis with xgboost runner"""
 
 import argparse
+import logging
 import sys
 
-from thesis_project.importance_xgb import orchestration, settings, utils
+from thesis_project.importance_xgb import orchestration, settings
+from thesis_project.utils.logging import setup_logging
 
 
 # fmt: off
@@ -60,8 +62,8 @@ def parse_args():
     parser.add_argument(
         "--analysis",
         type=str,
-        help="Choose between importance and selection analysis",
-        choices=["importance_cls", "importance_reg", "selection"],
+        help="Choose classification or regression importance",
+        choices=settings.IMPORTANCE_ANALYSES,
         required=True,
     )
     parser.add_argument(
@@ -77,7 +79,8 @@ def parse_args():
 
 def main():
     args = parse_args()
-    logger = utils.setup_logging(level=args.log_level)
+    setup_logging(level=args.log_level)
+    logger = logging.getLogger(__name__)
 
     try:
         overrides = {k: v for k, v in vars(args).items() if v is not None and k != "log_level"}

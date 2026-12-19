@@ -8,7 +8,7 @@ import pandas as pd
 from IPython.display import display
 from matplotlib.ticker import PercentFormatter
 
-from thesis_project import config
+from thesis_project import config, utils
 
 Records = dict[int, pd.DataFrame]
 ExecutionRecords = dict[config.LobSide, Records]
@@ -67,8 +67,8 @@ def load_metadata(
     *,
     batch_size: int,
     clip_range: float,
-    seeds: list[int],
     split: str,
+    seeds: list[int] | None = None,
     env: str = "serial",
 ) -> dict[str, Any]:
     """Load experiment, dataset, and execution-environment metadata."""
@@ -106,8 +106,19 @@ def load_metadata(
         "max_n_tick": environment["max_n_tick"],
         "tick_size": environment["tick_size"],
         # Seeds
-        "seeds": seeds,
+        "seeds": run_config["seeds"] if seeds is None else seeds,
     }
+
+
+def load_run(
+    path: Path, *, batch_size: int, clip_range: float, split: str
+) -> tuple[ExecutionRecords, dict[str, Any]]:
+    """Load the paired bid and ask records using the seeds in the run configuration."""
+    metadata = load_metadata(path, batch_size=batch_size, clip_range=clip_range, split=split)
+    records = load_paired_records(
+        path, batch_size=batch_size, clip_range=clip_range, seeds=metadata["seeds"], split=split
+    )
+    return records, metadata
 
 
 def _prepare_record(records: pd.DataFrame) -> pd.DataFrame:
@@ -268,7 +279,7 @@ def _format_metric(
     if pd.isna(std):
         return f"{mean:,.{decimals}f}{suffix}"
 
-    return f"{mean:,.{decimals}f} ± " f"{std:,.{decimals}f}{suffix}"
+    return f"{mean:,.{decimals}f} ± {std:,.{decimals}f}{suffix}"
 
 
 def _format_percentage(
@@ -581,25 +592,25 @@ def plot_execution_improvement_distributions(
         )
 
         ax.set_xlabel("Execution improvement (ticks)")
-        ax.set_title(side.capitalize())
+        # ax.set_title(side.capitalize())
 
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
+        utils.plots.format_spines(ax)
 
-        ax.legend(loc="best")
+    axes[0].legend(loc="upper left", **config.PLT_LEGEND)
+    axes[0].set_ylabel("Density")
 
-    axes[0].set_ylabel("Frequency")
+    # for ax in axes:
+    # ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    # ax.set_yscale("log")
 
-    for ax in axes:
-        ax.yaxis.set_major_formatter(PercentFormatter(1.0))
-        ax.set_yscale("log")
+    # title = "Execution Improvement Distribution by Status"
+    # if label is not None:
+    # title += f" - {label}"
 
-    title = "Execution Improvement Distribution by Status"
-    if label is not None:
-        title += f" - {label}"
-
-    fig.suptitle(title)
+    # fig.suptitle(title)
     fig.tight_layout()
+
+    # fig.savefig(config.RES_FIG_DIR / "fbtp" / "improvement_distribution.pdf")
 
     plt.show()
 

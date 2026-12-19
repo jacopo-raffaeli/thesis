@@ -1,5 +1,3 @@
-from typing import Literal
-
 import pandas as pd
 
 from thesis_project import config, utils
@@ -123,7 +121,7 @@ def _get_bond_metadata(
 
     missing_columns = required_columns - set(ctd_metadata.columns)
     if missing_columns:
-        raise ValueError(f"CTD metadata is missing required columns: " f"{sorted(missing_columns)}")
+        raise ValueError(f"CTD metadata is missing required columns: {sorted(missing_columns)}")
 
     matches = ctd_metadata.loc[ctd_metadata["ISIN"] == isin]
 
@@ -250,13 +248,12 @@ def _compute_irr(
 
     if not isinstance(delivery_dates, pd.DatetimeIndex):
         raise TypeError(
-            "Expected delivery_dates to be a DatetimeIndex, "
-            f"got {type(delivery_dates).__name__!r}"
+            f"Expected delivery_dates to be a DatetimeIndex, got {type(delivery_dates).__name__!r}"
         )
 
     if not isinstance(ctd_metadata, pd.DataFrame):
         raise TypeError(
-            f"Expected ctd_metadata to be a DataFrame, " f"got {type(ctd_metadata).__name__!r}"
+            f"Expected ctd_metadata to be a DataFrame, got {type(ctd_metadata).__name__!r}"
         )
 
     # Align the two price series first.
@@ -395,57 +392,3 @@ def compute_irr_mid(ticker: config.FutTicker) -> pd.Series:
         ctd_price_filename="ctd_mid_price",
         fut_price_filename="fut_mid_price",
     )
-
-
-def compute_irr_long(ticker: config.FutTicker) -> pd.Series:
-    """
-    Compute IRR using prices corresponding to entering a long basis position.
-
-    This uses CTD ask and futures bid prices.
-    """
-    return _compute_irr_from_prices(
-        ticker=ticker,
-        price_directory="prices",
-        ctd_price_filename="ctd_ask_price_1",
-        fut_price_filename="fut_bid_price_1",
-    )
-
-
-def compute_irr_short(ticker: config.FutTicker) -> pd.Series:
-    """
-    Compute IRR using prices corresponding to entering a short basis position.
-
-    This uses CTD bid and futures ask prices.
-    """
-    return _compute_irr_from_prices(
-        ticker=ticker,
-        price_directory="prices",
-        ctd_price_filename="ctd_bid_price_1",
-        fut_price_filename="fut_ask_price_1",
-    )
-
-
-IrrType = Literal[
-    "mid",
-    "long",
-    "short",
-]
-
-
-def compute_irr(
-    ticker: config.FutTicker,
-    *,
-    mode: IrrType,
-) -> pd.Series:
-    match mode:
-        case "mid":
-            return compute_irr_mid(ticker)
-
-        case "long":
-            return compute_irr_long(ticker)
-
-        case "short":
-            return compute_irr_short(ticker)
-
-        case _:
-            raise ValueError(f"Unexpected IrrType: {mode!r}")

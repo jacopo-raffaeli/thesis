@@ -8,7 +8,6 @@ from thesis_project import config, utils
 from thesis_project.dataset import lob_microstructure
 
 FBTP_DIR = config.DATA_PRO_DIR / "fbtp" / "microstructure"
-FBTS_DIR = config.DATA_PRO_DIR / "fbts" / "microstructure"
 
 
 @dataclass(frozen=True)
@@ -17,19 +16,6 @@ class BaseFeature:
     filename: str
     directory: Path
     description: str | None = None
-
-    def __post_init__(self):
-        if not self.directory.exists():
-            raise ValueError(f"Missing directory: '{self.directory.relative_to(config.ROOT)}'")
-
-        if not self.directory.is_dir():
-            raise ValueError(f"Not a directory: '{self.directory.relative_to(config.ROOT)}'")
-
-        if not self.path.exists():
-            raise ValueError(f"Missing file '{self.path.relative_to(config.ROOT)}'")
-
-        if not self.path.is_file():
-            raise ValueError(f"Not a file '{self.path.relative_to(config.ROOT)}'")
 
     @property
     def path(self) -> Path:
@@ -154,22 +140,24 @@ BASE_FEATURES: dict[str, BaseFeature] = {
 # fmt: on
 
 
-def load_base_feature(base: BaseFeature) -> pd.Series:
+def feature_path(base_id: str, ticker: config.FutTicker) -> Path:
+    """Resolve a registered feature for the requested ticker."""
+    if ticker not in get_args(config.FutTicker):
+        raise ValueError(f"Unsupported futures ticker: {ticker!r}")
+    relative = BASE_FEATURES[base_id].path.relative_to(FBTP_DIR)
+    return config.DATA_PRO_DIR / ticker / "microstructure" / relative
+
+
+def load_base_feature(base: BaseFeature, ticker: config.FutTicker | None = None) -> pd.Series:
     """
     Load a base feature and perform preliminary checks.
     """
-    df = pd.read_parquet(base.path)
+    path = base.path if ticker is None else feature_path(base.base_id, ticker)
+    s = utils.io.load_filtered_parquet(path)
 
-    if df.empty:
+    if s.empty:
         raise ValueError(f"BaseFeature '{base.base_id}': empty DataFrame")
 
-    if df.shape[1] != 1:
-        raise ValueError(
-            f"BaseFeature '{base.base_id}': expected 1 column DataFrame, found {df.shape[1]} columns instead"
-        )
-
-    s = df.squeeze("columns")
-    assert isinstance(s, pd.Series)
     utils.checks.check_s(s)
 
     s = s.rename(base.base_id)

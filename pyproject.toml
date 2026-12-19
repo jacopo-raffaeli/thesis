@@ -5,8 +5,33 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "thesis-project"
 version = "0.1.0"
-description = "Thesis utilities and collectors"
-requires-python = ">=3.10"
+description = "Research code for intraday Italian bond-futures basis trading"
+requires-python = ">=3.11"
+dependencies = [
+    "arch",
+    "gymnasium",
+    "infomeasure",
+    "ipython",
+    "joblib",
+    "matplotlib",
+    "natsort",
+    "numpy",
+    "optuna",
+    "pandarallel",
+    "pandas",
+    "polars",
+    "pyarrow",
+    "PyYAML",
+    "rich",
+    "sb3-contrib",
+    "scikit-learn",
+    "shap",
+    "stable-baselines3",
+    "tensorboard",
+    "tqdm",
+    "tzdata",
+    "xgboost",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -65,8 +65,8 @@ MICROSTRUCTURE_FEATURES: dict[tuple[str, str], Callable[[pd.DataFrame], pd.Serie
 }
 
 CROSS_ASSET: dict[tuple[str, str], Callable[[config.FutTicker], pd.Series]] = {
-    ("basis", "basis"): partial(cross_asset_basis.compute_basis, mode="mid"),
-    ("irr", "irr"): partial(cross_asset_irr.compute_irr, mode="mid"),
+    ("basis", "basis"): cross_asset_basis.compute_basis_mid,
+    ("irr", "irr"): cross_asset_irr.compute_irr_mid,
 }
 # fmt: on
 

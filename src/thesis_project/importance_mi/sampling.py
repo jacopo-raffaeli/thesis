@@ -22,7 +22,7 @@ def sample_data(
     }
 
     if strategy not in strategies:
-        raise ValueError(f"Unknown strategy: {strategy}. " f"Available: {list(strategies.keys())}")
+        raise ValueError(f"Unknown strategy: {strategy}. Available: {list(strategies.keys())}")
 
     return strategies[strategy]()
 

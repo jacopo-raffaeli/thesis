@@ -1,6 +1,5 @@
 from typing import Any
 
-import gymnasium as gym
 import pandas as pd
 from stable_baselines3.common.vec_env import VecEnv, VecNormalize
 
@@ -12,100 +11,6 @@ def _get_reset_info(env: VecEnv) -> dict[str, Any]:
         return env.venv.reset_infos[0].copy()
 
     return env.reset_infos[0].copy()
-
-
-def evaluate_episode_gym(
-    predictor: Predictor,
-    env: gym.Env,
-    episode: int | None = None,
-) -> list[dict[str, Any]]:
-    """
-    Evaluate one episode using a standard Gymnasium environment.
-
-    The environment is explicitly reset at the beginning of each episode.
-    Unlike SB3 VecEnvs, standard Gymnasium environments do not automatically
-    reset after termination.
-
-    Args:
-        * predictor: Policy used to select actions.
-        * env: Gymnasium environment to evaluate.
-        * episode: Optional episode identifier stored in each record.
-
-    Returns:
-        * records: A list of trajectory records, including the initial reset record and
-        the final terminal record.
-    """
-    records = []
-
-    obs, info = env.reset()
-
-    record = info.copy()
-    if episode is not None:
-        record["episode"] = episode
-    records.append(record)
-
-    while True:
-        action, _ = predictor.predict(
-            obs,
-            deterministic=True,
-        )
-
-        obs, _, terminated, truncated, info = env.step(int(action))
-
-        record = info.copy()
-        if episode is not None:
-            record["episode"] = episode
-        records.append(record)
-
-        if terminated or truncated:
-            break
-
-    return records
-
-
-def evaluate_model_gym(
-    predictor: Predictor,
-    env: gym.Env,
-) -> pd.DataFrame:
-    """
-    Evaluate a predictor over all serial execution openings using a
-    Gymnasium environment.
-
-    The environment is reset once per episode by
-    ``evaluate_episode_gym``. Evaluation requires serial reset mode so that
-    episodes correspond to the valid execution openings in chronological
-    order.
-
-    Args:
-        * predictor: Policy used to select actions.
-        * env: Gymnasium environment to evaluate.
-
-    Returns:
-        * records: DataFrame containing the concatenated trajectory records for all
-        evaluation episodes.
-    """
-    config = env.get_wrapper_attr("config")
-    n_episodes = env.get_wrapper_attr("n_serial_openings")
-
-    if config.reset_mode != "serial":
-        raise ValueError(
-            "Model evaluation is not intended for environments configured in random mode"
-        )
-
-    records = []
-
-    for episode in range(n_episodes):
-        records.extend(
-            evaluate_episode_gym(
-                predictor,
-                env,
-                episode + 1,
-            )
-        )
-
-    env.close()
-
-    return pd.DataFrame(records)
 
 
 def evaluate_episode_sb3(

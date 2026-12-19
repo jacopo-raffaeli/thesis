@@ -116,8 +116,7 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
             execution_frame = getattr(execution_dataset, name)
             if not trading_frame.index.equals(execution_frame.index):
                 raise ValueError(
-                    f"The {side} execution dataset has a different timestamp index "
-                    f"for '{name}'."
+                    f"The {side} execution dataset has a different timestamp index for '{name}'."
                 )
 
         for name in cls._AUXILIARY_SERIES_NAMES:
@@ -132,8 +131,7 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
                     )
             elif not s1.equals(s2):
                 raise ValueError(
-                    f"The {side} execution dataset differs from the trading dataset "
-                    f"for '{name}'."
+                    f"The {side} execution dataset differs from the trading dataset for '{name}'."
                 )
 
         for name in ("ctd_contracts", "fut_contracts", "date_to_slice"):
@@ -141,8 +139,7 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
             execution_value = getattr(execution_dataset, name, None)
             if not cls._values_equal(trading_value, execution_value):
                 raise ValueError(
-                    f"The {side} execution dataset differs from the trading dataset "
-                    f"for '{name}'."
+                    f"The {side} execution dataset differs from the trading dataset for '{name}'."
                 )
 
     @staticmethod
@@ -260,7 +257,6 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
         # VecEnv.set_options applies these options to the underlying Gymnasium
         # environment on its next reset. VecNormalize, if present, handles
         # observation normalization through the normal SB3 VecEnv API.
-        # self._set_execution_reset_options(execution_env, {"opening_time": timestamp})
         execution_env.set_options({"opening_time": timestamp})
         observation = execution_env.reset()
         done = False
@@ -296,19 +292,6 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
                 f"{timestamp} to {next_timestamp}; got {result.execution_time}."
             )
         return request, result
-
-    # @staticmethod
-    # def _set_execution_reset_options(execution_env: VecEnv, options: dict[str, Any]) -> None:
-    #     """Set reset options on the underlying VecEnv that consumes them.
-
-    #     Some SB3 wrappers, including VecNormalize, inherit ``set_options`` but
-    #     call ``venv.reset()`` without forwarding their own stored options. Set
-    #     options on the innermost VecEnv (normally DummyVecEnv) instead.
-    #     """
-    #     base_env = execution_env
-    #     while isinstance(getattr(base_env, "venv", None), VecEnv):
-    #         base_env = base_env.venv
-    #     base_env.set_options(options)
 
     @staticmethod
     def _result_from_info(info: dict[str, Any], side: config.LobSide) -> ExecutionResult:
@@ -439,7 +422,6 @@ if __name__ == "__main__":
         ExecutionEnvConfig,
     )
     from thesis_project.rl.env_factory_execution import make_evaluation_env
-    from thesis_project.rl.env_trading import BasisTradingEnv
     from thesis_project.rl.env_trading_execution import (
         BasisTradingExecutionEnv,
     )
@@ -488,8 +470,6 @@ if __name__ == "__main__":
         max_n_tick=10,
         tick_size=0.01,
     )
-
-    trading_env = BasisTradingEnv(trading_dataset, trading_config)
 
     run = 3
     run_str = str(run).zfill(3)

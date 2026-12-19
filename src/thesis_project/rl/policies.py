@@ -33,8 +33,7 @@ class FixedActionPolicy:
 
         if not action_masks[self.fallback_action]:
             raise ValueError(
-                f"Neither action {self.action} nor fallback action "
-                f"{self.fallback_action} is valid."
+                f"Neither action {self.action} nor fallback action {self.fallback_action} is valid."
             )
 
         return self.fallback_action, None
@@ -43,11 +42,6 @@ class FixedActionPolicy:
 class FixedLongPolicy(FixedActionPolicy):
     def __init__(self):
         super().__init__(action=2)
-
-
-class FixedFlatPolicy(FixedActionPolicy):
-    def __init__(self):
-        super().__init__(action=1)
 
 
 class FixedShortPolicy(FixedActionPolicy):

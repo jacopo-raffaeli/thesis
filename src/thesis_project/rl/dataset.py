@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from thesis_project import dataset, utils
+from thesis_project import config, dataset, utils
 from thesis_project.dataset.data import BASE_FEATURES
 from thesis_project.rl.dataset_config import DatasetConfig
 
@@ -103,23 +103,9 @@ class RLDataset:
 def build_spec(
     settings: DatasetConfig, spec: dataset.features_market.FeatureSpec
 ) -> dict[str, pd.Series]:
-    # Load filtered base feature
-    path = BASE_FEATURES[spec.base_id].path
     window = settings.preprocessing_interval(spec.lookback)
     excluded = utils.misc.get_dates_to_exclude(settings.ticker, settings.offsets)
-    s = utils.io.load_filtered_parquet(path, time_window=window, dates_to_exclude=excluded)
-    utils.checks.check_s(s)
-
-    # Group by day
-    assert isinstance(s.index, pd.DatetimeIndex)
-    g = s.groupby(utils.misc.naive_dates(s.index))
-
-    # Compute transforms
-    transformed = {}
-    for t in spec.transforms:
-        transformed.update(t.transform(s, g, spec.base_id))
-
-    return transformed
+    return dataset.features_market.load_transformed_feature(spec, settings.ticker, window, excluded)
 
 
 def build_specs(
@@ -162,8 +148,12 @@ def build_rl_dataset(
     )
 
     # Mid prices
-    ctd_mid = _load_aligned_feature(BASE_FEATURES["ctd_mid_price"], index).ffill(axis=0)
-    fut_mid = _load_aligned_feature(BASE_FEATURES["fut_mid_price"], index).ffill(axis=0)
+    ctd_mid = _load_aligned_feature(
+        BASE_FEATURES["ctd_mid_price"], dataset_config.ticker, index
+    ).ffill(axis=0)
+    fut_mid = _load_aligned_feature(
+        BASE_FEATURES["fut_mid_price"], dataset_config.ticker, index
+    ).ffill(axis=0)
 
     # Contracts
     ctd_contracts = dataset_config.ctd_contracts
@@ -173,8 +163,12 @@ def build_rl_dataset(
         fut_contracts = utils.misc.round_fut_contracts(fut_contracts)
 
     # Spreads
-    ctd_spread = _load_aligned_feature(BASE_FEATURES["ctd_spread"], index).ffill(axis=0)
-    fut_spread = _load_aligned_feature(BASE_FEATURES["fut_spread"], index).ffill(axis=0)
+    ctd_spread = _load_aligned_feature(
+        BASE_FEATURES["ctd_spread"], dataset_config.ticker, index
+    ).ffill(axis=0)
+    fut_spread = _load_aligned_feature(
+        BASE_FEATURES["fut_spread"], dataset_config.ticker, index
+    ).ffill(axis=0)
 
     # Build RL dataset
     return RLDataset(
@@ -230,8 +224,10 @@ def split_rl_dataset(dataset: RLDataset, month: str) -> tuple[RLDataset, RLDatas
     return train, test
 
 
-def _load_aligned_feature(base: dataset.data.BaseFeature, idx: pd.DatetimeIndex) -> pd.Series:
-    s = dataset.data.load_base_feature(base)
+def _load_aligned_feature(
+    base: dataset.data.BaseFeature, ticker: config.FutTicker, idx: pd.DatetimeIndex
+) -> pd.Series:
+    s = dataset.data.load_base_feature(base, ticker)
     s = s.loc[idx]
 
     if not s.index.equals(idx):

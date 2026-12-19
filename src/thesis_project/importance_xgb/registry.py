@@ -1,14 +1,12 @@
-from thesis_project.importance_xgb import (
-    sampling,
-    transforms,
-)
+from thesis_project.dataset.features_transforms import Delta, Ratio, Rolling
+from thesis_project.importance_xgb import sampling
 
 SAMPLING_STRATEGIES_REGISTRY = {"uniform_v1": sampling._uniform_v1}
 
 TRANSFORM_REGISTRY = {
-    "delta": transforms.DeltaTransform,
-    "rolling": transforms.RollingTransform,
-    "ratio": transforms.RatioTransform,
+    "delta": Delta,
+    "rolling": Rolling,
+    "ratio": Ratio,
 }
 
 TRANSFORM_PARAMETER_REGISTRY = {

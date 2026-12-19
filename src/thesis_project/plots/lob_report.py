@@ -284,7 +284,7 @@ def nans_hist_side_columns(
             )
 
             if values:
-                data[f"Side {side.capitalize()} - " f"Column {column.capitalize()}"] = values
+                data[f"Side {side.capitalize()} - Column {column.capitalize()}"] = values
 
     if not data:
         return
@@ -349,3 +349,57 @@ def nans_hist_per_ticker(
             collection,
             key,
         )
+
+
+def plot_valid_times(collection: dataset.lob_preprocessing.LobReportCollector) -> None:
+    """Plot the first and last valid best quotes across reconstructed sessions."""
+    timestamps = [
+        report.integrity["timestamps"]["levels"][1] for report in collection.reports.values()
+    ]
+    market = config.ASSET_BY_TICKER_ROLE[(collection.ticker, collection.role)].market
+    opening = market.opening_time
+    closing = market.closing_time
+    start = opening.hour * 3600 + opening.minute * 60 + opening.second
+    end = closing.hour * 3600 + closing.minute * 60 + closing.second
+    bins = range(start, end + 600, 600)
+    ticks = range(start, end + 3600, 3600)
+    labels = [f"{t // 3600:02d}:{t % 3600 // 60:02d}:{t % 60:02d}" for t in ticks]
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    for key, label in (("min_valid_idx", "First valid"), ("max_valid_idx", "Last valid")):
+        seconds = [
+            ts.hour * 3600 + ts.minute * 60 + ts.second
+            for entry in timestamps
+            if (ts := entry[key]) is not None
+        ]
+        ax.hist(seconds, bins=bins, label=label, edgecolor="black", linewidth=0.5)
+
+    ax.set(
+        xlabel="Exchange session time",
+        ylabel="Number of dates",
+        yscale="log",
+        title=f"{collection.ticker.upper()} {collection.role.upper()} best quotes",
+    )
+    ax.set_xticks(ticks, labels)
+    ax.set_xticks(bins, minor=True)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.legend(loc="upper right")
+    fig.tight_layout()
+    plt.show()
+
+
+def report(ticker: config.FutTicker, *, detail: bool = False) -> None:
+    """Read trusted local LOB reports and plot completeness for both legs."""
+    collections = {
+        role: dataset.lob_preprocessing.load_lob_reports(ticker, role)
+        for role in get_args(config.AssetRole)
+    }
+    key = "n_rows_any_nan_perc"
+    if detail:
+        nans_hist_per_ticker(collections, key)
+    else:
+        for collection in collections.values():
+            nans_hist_lob(collection, key)
+
+    for collection in collections.values():
+        plot_valid_times(collection)

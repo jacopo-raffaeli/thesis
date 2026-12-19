@@ -1,12 +1,11 @@
 """Feature importance analysis with mutual information runner"""
 
 import argparse
+import logging
 import sys
 
-from thesis_project.importance_mi import (
-    run_analysis,
-    setup_logging,
-)
+from thesis_project.importance_mi import run_analysis
+from thesis_project.utils.logging import setup_logging
 
 
 def parse_args():
@@ -61,7 +60,8 @@ def main():
     args = parse_args()
 
     # Setup console-only logging (file logging added in orchestration after run_dir created)
-    logger = setup_logging(level=args.log_level)
+    setup_logging(level=args.log_level)
+    logger = logging.getLogger(__name__)
 
     # Parse metrics argument
     try:

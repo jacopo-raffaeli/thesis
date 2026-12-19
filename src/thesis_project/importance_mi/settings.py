@@ -58,9 +58,11 @@ class AnalysisConfig:
     # output_path is set by create_config() based on ticker
     output_path: Path | None = None
 
-    date_filters_offsets: Dict[str, List[int]] = field(
+    date_filters_offsets: dict[global_config.DateType, tuple[int, int] | None] = field(
         default_factory=lambda: {
-            "fut_last_trading_days": [5, 0],
+            "Critical": None,
+            "Rollover": (5, 0),
+            "Extra": None,
         }
     )
 
@@ -148,9 +150,7 @@ def create_config(**overrides) -> AnalysisConfig:
             setattr(config, key, val)
 
     # Set output_path based on ticker
-    config.output_path = global_config.DATA_INT_DIR / ticker / "importance-mi" / "runs"
-    assert config.output_path is not None
-    if not config.output_path.exists():
-        config.output_path.mkdir(parents=True, exist_ok=True)
+    if config.output_path is None:
+        config.output_path = global_config.RES_EXP_DIR / ticker / "importance-mi"
 
     return config

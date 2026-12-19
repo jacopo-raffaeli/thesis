@@ -9,7 +9,7 @@ from IPython.display import display
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 
-from thesis_project import config
+from thesis_project import config, utils
 
 Records = dict[int, pd.DataFrame]
 
@@ -53,14 +53,6 @@ def remove_reset_observations(
     indices = records.groupby("episode", sort=False).head(1).index
 
     return records.drop(indices).copy()
-
-
-def remove_terminal_observations(
-    records: pd.DataFrame,
-) -> pd.DataFrame:
-    indeces = ~records["terminal"]
-
-    return records.loc[indeces].copy()
 
 
 def derive_records(records: pd.DataFrame) -> pd.DataFrame:
@@ -318,6 +310,56 @@ def prepare_records(records: Records) -> Records:
     return {seed: derive_records(remove_reset_observations(data)) for seed, data in records.items()}
 
 
+def join_train_test(
+    records_train: Records,
+    records_test: Records,
+) -> tuple[Records, pd.Timestamp]:
+    """Join evaluation periods with continuous PnL and drawdown."""
+
+    if records_train.keys() != records_test.keys():
+        raise ValueError("Training and testing seeds must match.")
+
+    split_time = min(pd.to_datetime(data["timestamp"]).min() for data in records_test.values())
+
+    combined = {}
+
+    for seed in records_train:
+        train = records_train[seed].copy()
+        test = records_test[seed].copy()
+
+        # Episode IDs restart from zero in the test set.
+        test["episode"] += train["episode"].max() + 1
+
+        combined[seed] = pd.concat(
+            [train, test],
+            ignore_index=True,
+        )
+
+    return prepare_records(combined), split_time
+
+
+def _add_split_marker(
+    ax: plt.Axes,
+    split_time: pd.Timestamp,
+) -> None:
+    """Mark the beginning of out-of-sample evaluation."""
+
+    ax.axvline(
+        split_time, color="black", linestyle="--", linewidth=0.5, alpha=1, label="Train-Test Split"
+    )
+
+    # ax.annotate(
+    #     "Test begins",
+    #     xy=(split_time, 0.98),
+    #     xycoords=("data", "axes fraction"),
+    #     xytext=(5, 0),
+    #     textcoords="offset points",
+    #     ha="left",
+    #     va="top",
+    #     fontsize=9,
+    # )
+
+
 def plot_pnl(records: Records, *, label: str | None = None, which: PnLType = "both") -> None:
     config.default_plt()
     records = _set_index(records, "timestamp")
@@ -409,9 +451,6 @@ def plot_pnl_distribution(
     ax.set_xlabel("Daily PnL")
     ax.set_ylabel("Count")
     ax.set_title("Daily PnL Distribution" if label is None else f"Daily PnL Distribution - {label}")
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
 
     fig.tight_layout()
     plt.show()
@@ -688,36 +727,35 @@ def plot_drawdown_per_seed(
     plt.show()
 
 
-def plot_action_series(
-    records: Records,
+def _prepare_heatmap_data(
+    data: pd.DataFrame,
     *,
-    label: str | None = None,
-) -> None:
-    config.default_plt()
-    records = _set_index(records, "timestamp")
+    persistence_min: int,
+    value: str,
+) -> pd.DataFrame:
+    data = data.copy()
+    data["timestamp"] = pd.to_datetime(data["timestamp"])
 
-    fig, ax = plt.subplots(figsize=_FIGSIZE_DEFAULT)
+    # Remove reset observations: they represent the state before the first action
+    first_idx = data.groupby("episode", sort=False).head(1).index
+    data = data.drop(first_idx).copy()
 
-    for seed, data in records.items():
-        ax.plot(
-            data["position"],
-            label=str(seed),
-        )
+    # Map each record to the interval start
+    data["plot_timestamp"] = data["timestamp"] - pd.to_timedelta(persistence_min, unit="min")
+    data["date"] = data["plot_timestamp"].dt.normalize()
+    data["time_min"] = (
+        data["plot_timestamp"].dt.hour * 60
+        + data["plot_timestamp"].dt.minute
+        + data["plot_timestamp"].dt.second / 60
+    )
 
-    ax.set_xlabel("Time")
-    ax.set_ylabel("Action")
-    ax.set_yticks([-1, 0, 1])
-    ax.set_yticklabels(["Short", "Flat", "Long"])
-    ax.set_title("Agent's Actions" if label is None else f"Agent's Actions - {label}")
+    values = data.pivot(
+        index="date",
+        columns="time_min",
+        values=value,
+    ).sort_index()
 
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    if len(records) > 1:
-        ax.legend()
-
-    fig.tight_layout()
-    plt.show()
+    return values
 
 
 def _plot_heatmap(
@@ -746,23 +784,19 @@ def _plot_heatmap(
         + data["timestamp"].dt.second / 60
     )
 
-    values = data.pivot(
-        index="date",
-        columns="time_min",
-        values=value,
-    ).sort_index()
-
-    assert isinstance(values.index, pd.DatetimeIndex)
+    values = _prepare_heatmap_data(
+        data,
+        persistence_min=persistence_min,
+        value=value,
+    )
 
     if values.empty:
-        raise ValueError("Evaluation contains no non-terminal observations.")
+        raise ValueError("Heatmap contains no observations.")
 
     times = values.columns.to_numpy(float)
+    close_min = times[-1] + persistence_min
 
-    edges = np.append(
-        times,
-        min(times[-1] + persistence_min, close_min),
-    )
+    edges = np.append(times, close_min)
 
     patch_kwargs = {
         "edgecolor": "black",
@@ -875,7 +909,7 @@ def _plot_heatmap(
         ylabel="Date",
     )
 
-    ax.set_title(title, size=12)
+    # ax.set_title(title, size=12)
 
     ax.spines[["top", "right"]].set_visible(False)
 
@@ -946,6 +980,7 @@ def plot_comparison_pnl(
     label_a: str = "Run A",
     label_b: str = "Run B",
     which: Literal["net", "gross"] = "net",
+    split_time: pd.Timestamp | None = None,
 ) -> None:
     config.default_plt()
 
@@ -984,14 +1019,19 @@ def plot_comparison_pnl(
                 alpha=0.2,
             )
 
+    if split_time is not None:
+        _add_split_marker(ax, split_time)
+
     ax.axhline(0, linewidth=0.5, color="black", linestyle="--")
     ax.set_xlabel("Time")
-    ax.set_ylabel("€")
-    ax.set_title(f"Cumulative {which.capitalize()} PnL")
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.legend(loc="upper left")
+    ax.set_ylabel("PnL (€)")
+    # ax.set_title(f"Cumulative {which.capitalize()} PnL")
+    utils.plots.format_ax(ax)
+    ax.legend(loc="lower left", **config.PLT_LEGEND)
     fig.tight_layout()
+
+    # fig.savefig(config.RES_FIG_DIR / "fbtp" / f"comparison_pnl_04_02.pdf")
+
     plt.show()
 
 
@@ -1105,6 +1145,7 @@ def plot_comparison_drawdown(
     *,
     label_a: str = "Run A",
     label_b: str = "Run B",
+    split_time: pd.Timestamp | None = None,  # NEW
 ) -> None:
     config.default_plt()
     records_a = _set_index(records_a, "timestamp")
@@ -1137,14 +1178,20 @@ def plot_comparison_drawdown(
                 alpha=0.2,
             )
 
+    if split_time is not None:
+        _add_split_marker(ax, split_time)
+
     ax.axhline(0, linewidth=0.5, color="black", linestyle="--")
     ax.set_xlabel("Time")
-    ax.set_ylabel("€")
-    ax.set_title("Drawdown")
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.legend(loc="upper left")
+    ax.set_ylabel("Drawdown (€)")
+    # ax.set_title("Drawdown")
+    utils.plots.format_ax(ax)
+    ax.legend(loc="lower left", **config.PLT_LEGEND)
+
     fig.tight_layout()
+
+    # fig.savefig(config.RES_FIG_DIR / "fbtp" / "comparison_drawdown_01_02.pdf")
+
     plt.show()
 
 
@@ -1329,6 +1376,7 @@ def report(
     records: Records,
     *,
     metadata: dict[str, Any] | None = None,
+    diagnostics: bool = True,
 ) -> None:
     metadata = {} if metadata is None else metadata
 
@@ -1336,12 +1384,7 @@ def report(
     persistence_min = metadata.get("persistence_min", 10)
     which: PnLType = metadata.get("which", "both")
 
-    heatmap_records = {seed: derive_records(data) for seed, data in records.items()}
-
-    no_reset_records = {
-        seed: derive_records(remove_reset_observations(data)) for seed, data in records.items()
-    }
-
+    no_reset_records = prepare_records(records)
     summary = summarize(no_reset_records)
 
     print_summary(
@@ -1354,6 +1397,9 @@ def report(
         label=label,
         which=which,
     )
+
+    if not diagnostics:
+        return
 
     plot_pnl_distribution(
         no_reset_records,
@@ -1389,6 +1435,8 @@ def report(
             label=label,
         )
 
+    heatmap_records = {seed: derive_records(data) for seed, data in records.items()}
+
     print()
     print()
     print("Action Heatmap:")
@@ -1419,8 +1467,8 @@ def load_metadata(
     *,
     batch_size: int,
     clip_range: float,
-    seeds: list[int],
     split: str,
+    seeds: list[int] | None = None,
     env: Literal["random", "serial"] = "serial",
 ) -> dict[str, Any]:
     config_file = path / "config.json"
@@ -1457,8 +1505,64 @@ def load_metadata(
         "position_encoding": environment["position_encoding"],
         "trajectory_min": environment["trajectory_min"],
         # Seeds
-        "seeds": seeds,
+        "seeds": config["seeds"] if seeds is None else seeds,
     }
+
+
+def load_run(
+    path: Path, *, batch_size: int, clip_range: float, split: str
+) -> tuple[Records, dict[str, Any]]:
+    """Load a saved trading or combined run using the seeds in its configuration."""
+    metadata = load_metadata(path, batch_size=batch_size, clip_range=clip_range, split=split)
+    records = load_records(
+        path, batch_size=batch_size, clip_range=clip_range, seeds=metadata["seeds"], split=split
+    )
+    return records, metadata
+
+
+def report_policy_baselines(ticker: config.FutTicker) -> None:
+    """Evaluate the fixed and random thesis policies over all available sessions."""
+    from thesis_project.rl.dataset import DatasetConfig, build_rl_dataset
+    from thesis_project.rl.env_config import BasisTradingEnvConfig
+    from thesis_project.rl.env_factory_trading import make_gym_env
+    from thesis_project.rl.evaluation_trading import evaluate_model_gym
+    from thesis_project.rl.policies import FixedLongPolicy, FixedShortPolicy, RandomPolicy
+
+    dataset = build_rl_dataset(
+        DatasetConfig(
+            ticker=ticker,
+            n_jobs_market=1,
+            contract_mode="round",
+            market_set="dummy",
+            calendar_set="dummy",
+            calendar_enc_set="dummy",
+        )
+    )
+    environment = BasisTradingEnvConfig(
+        reset_mode="serial", price_mode="quoted", persistence_min=10, trajectory_min=0
+    )
+    policies = {
+        "Fixed long": {0: FixedLongPolicy()},
+        "Fixed short": {0: FixedShortPolicy()},
+        "Uniformly random": {
+            seed: RandomPolicy(seed) for seed in utils.misc.generate_seeds(n=5, seed=42)
+        },
+    }
+    columns = {
+        "Gross P&L / day (€)": "gross_pnl_per_day",
+        "Net P&L / day (€)": "net_pnl_per_day",
+        "Costs / day (€)": "cost_per_day",
+    }
+    rows = {}
+    for policy, predictors in policies.items():
+        records = {
+            seed: evaluate_model_gym(predictor, make_gym_env(dataset, environment))
+            for seed, predictor in predictors.items()
+        }
+        summary = summarize(prepare_records(records))
+        rows[policy] = {label: _format_metric(summary, metric) for label, metric in columns.items()}
+
+    display(pd.DataFrame.from_dict(rows, orient="index").rename_axis("Policy"))
 
 
 def compare_metadata(

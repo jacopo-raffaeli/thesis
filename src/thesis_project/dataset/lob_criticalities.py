@@ -5,7 +5,7 @@ from typing import Literal, get_args
 
 import pandas as pd
 
-from thesis_project import config, utils
+from thesis_project import config
 from thesis_project.dataset.lob_preprocessing import LobReportCollector, load_lob_reports
 
 logger = logging.getLogger(__name__)
@@ -196,24 +196,3 @@ def find_criticalities(
     logger.debug("Scan complete %d unique dates collected", result["Date"].nunique())
 
     return result
-
-
-def get_critical_dates(
-    ticker: config.FutTicker,
-    settings: Settings | None = None,
-) -> list[dt.date]:
-    """
-    Return unique dates affected by the selected checks.
-
-    ## Args:
-    * ticker: FutTicker
-    * settings: Settings, if not provided return the default list
-
-    ## Return:
-    * dates: list of datetime.date
-    """
-    if settings is not None:
-        return find_criticalities(ticker, settings)["Date"].drop_duplicates().to_list()
-
-    else:
-        return utils.io.load_criticalities(ticker)

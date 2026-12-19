@@ -140,7 +140,7 @@ class LobReportCollector:
     def add(self, report: LobReport):
         if report.asset.role != self.role:
             raise ValueError(
-                f"Cannot add report for role {report.asset.role!r} " f"to {self.role!r} collector."
+                f"Cannot add report for role {report.asset.role!r} to {self.role!r} collector."
             )
 
         if report.date in self.reports:
@@ -954,11 +954,25 @@ def save_lob_reports(reports: LobReportCollector):
         pkl.dump(reports, f)
 
 
+class _LobReportUnpickler(pkl.Unpickler):
+    """Resolve the three report types saved before the LOB module rename."""
+
+    def find_class(self, module: str, name: str) -> Any:
+        if module == "thesis_project.dataset.lob" and name in {
+            "LobRecord",
+            "LobReport",
+            "LobReportCollector",
+        }:
+            module = __name__
+        return super().find_class(module, name)
+
+
 def load_lob_reports(ticker: config.FutTicker, role: config.AssetRole) -> LobReportCollector:
+    """Load a trusted local report collection, including pre-rename archives."""
     path = config.DATA_PRO_DIR / ticker / role / "lob_reports.pkl"
 
     with path.open("rb") as f:
-        return pkl.load(f)
+        return _LobReportUnpickler(f).load()
 
 
 def save_lob_report(report: LobReport, ticker: config.FutTicker, role: config.AssetRole):
@@ -968,15 +982,6 @@ def save_lob_report(report: LobReport, ticker: config.FutTicker, role: config.As
 
     with path.open("wb") as f:
         pkl.dump(report, f)
-
-
-def load_lob_report(
-    ticker: config.FutTicker, role: config.AssetRole, date: datetime.date
-) -> LobReport:
-    path = config.DATA_PRO_DIR / ticker / role / "reports" / f"{date}.pkl"
-
-    with path.open("rb") as f:
-        return pkl.load(f)
 
 
 def group_lob_reports(ticker: config.FutTicker, role: config.AssetRole):
@@ -991,10 +996,10 @@ def group_lob_reports(ticker: config.FutTicker, role: config.AssetRole):
     reports = LobReportCollector(ticker=ticker, role=role)
     for path in sorted(root.glob("*.pkl")):
         with path.open("rb") as f:
-            report = pkl.load(f)
+            report = _LobReportUnpickler(f).load()
 
         if not isinstance(report, LobReport):
-            raise TypeError(f"Expected LobReport in {path}, " f"got {type(report).__name__}")
+            raise TypeError(f"Expected LobReport in {path}, got {type(report).__name__}")
         reports.add(report)
 
     save_lob_reports(reports)
