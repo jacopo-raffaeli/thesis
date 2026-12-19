@@ -41,15 +41,23 @@ def adf(
     ## Returns:
     * results: dict of relevant ADF outputs
     """
-    res = ADF(y=data, trend=trend, lags=None, method="bic")
-
-    return {
-        "nobs": res.nobs,
-        "pvalue": res.pvalue,
-        "lags": res.lags,
-        "stat": res.stat,
-        "critical_values": res.critical_values,
-    }
+    try:
+        res = ADF(y=data, trend=trend, lags=None, method="bic")
+        return {
+            "nobs": res.nobs,
+            "pvalue": res.pvalue,
+            "lags": res.lags,
+            "stat": res.stat,
+            "critical_values": res.critical_values,
+        }
+    except InfeasibleTestException:
+        return {
+            "nobs": len(data),
+            "pvalue": np.nan,
+            "lags": np.nan,
+            "stat": np.nan,
+            "critical_values": np.nan,
+        }
 
 
 def kpss(

@@ -24,7 +24,7 @@ Custom Gymnasium environments use PPO agents from Stable-Baselines3 and SB3 Cont
 | Flat decisions | 99.79% | 58.49% |
 | Losing days | 1.90% | 72.26% |
 
-The comparison averages five seeds over 442 held-out sessions for trading run 004 and combined run 002. Including quoted costs led the immediate-execution policy to stay predominantly flat. Integrating the execution policies increased trading activity and produced a larger net loss.
+The comparison averages five seeds over 442 held-out sessions for trading run 004 and combined run 002. The execution-aware policy traded more and recorded a larger net loss. Combined run 002 uses an earlier reward convention that sets exits to flat to zero and values reversals from the execution basis using the new position. The current environment follows the position-change adjustment in the executive summary. The table reports the archived run.
 
 **Standalone CTD execution.** Execution run 004 trained on August–October 2022 and tested on November 2022–December 2024. Results are means across five seeds. Improvement is measured against the executable quote at the start of each episode.
 

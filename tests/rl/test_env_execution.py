@@ -1,16 +1,20 @@
 """Synthetic checks for the CTD execution environments."""
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
+from stable_baselines3.common.vec_env import DummyVecEnv
 
 from thesis_project.rl.dataset import EpDataset, RLDataset
-from thesis_project.rl.env_config import ExecutionEnvConfig
+from thesis_project.rl.env_config import BasisTradingEnvConfig, ExecutionEnvConfig
 from thesis_project.rl.env_execution import (
     AskExecutionEnv,
     BidExecutionEnv,
     ExecutionEnv,
 )
+from thesis_project.rl.env_trading_execution import BasisTradingExecutionEnv
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -59,6 +63,40 @@ def reset_at_first_valid_opening(env: ExecutionEnv):
     opening = env._random_openings[0]
     observation, info = env.reset(options={"opening_time": opening})
     return opening, observation, info
+
+
+@pytest.mark.parametrize(
+    ("previous", "target", "gross", "adjustment"),
+    [(0, 1, 400, 210), (1, -1, -400, 420), (-1, 0, 0, 210), (1, 1, 400, 0)],
+)
+def test_combined_reward_uses_signed_position_change(dataset, previous, target, gross, adjustment):
+    class MarketPolicy:
+        def predict(self, observation, *, deterministic=True):
+            return 0, None
+
+    mid = dataset.ctd_mid.copy()
+    mid.iloc[-1] += 0.02
+    dataset = replace(dataset, ctd_mid=mid)
+    trading = BasisTradingEnvConfig("serial", "quoted", persistence_min=10, trajectory_min=0)
+    execution = replace(ENV_CONFIG, reset_mode=None)
+    env = BasisTradingExecutionEnv(
+        dataset,
+        trading,
+        bid_execution_env=DummyVecEnv([lambda: BidExecutionEnv(dataset, execution)]),
+        ask_execution_env=DummyVecEnv([lambda: AskExecutionEnv(dataset, execution)]),
+        bid_execution_policy=MarketPolicy(),
+        ask_execution_policy=MarketPolicy(),
+    )
+    try:
+        env.reset()
+        env.curr_position = previous
+        _, reward, _, _, info = env.step(target + 1)
+        assert reward == pytest.approx(gross - adjustment)
+        assert info["gross_reward"] == pytest.approx(gross)
+        assert info["cost"] == pytest.approx(adjustment)
+        assert info["execution_requested"] == (previous != target)
+    finally:
+        env.close()
 
 
 # ---------------------------------------------------------------------------

@@ -10,6 +10,8 @@ def lob_snapshot(
     date: datetime.date | str,
     opening_time: datetime.time | str,
     closing_time: datetime.time | str,
+    *,
+    output_path: str | Path | None = None,
 ):
     import matplotlib.pyplot as plt
     import pandas as pd
@@ -246,10 +248,9 @@ def lob_snapshot(
     # 6. Export
     # --------------------------------------------------------------------------
 
-    dir = Path(r"figures")
-    name = f"lob_snapshot_{ticker}_{role}.pdf"
     fig.tight_layout()
-    fig.savefig(dir / name, bbox_inches="tight")
+    if output_path is not None:
+        fig.savefig(output_path, bbox_inches="tight")
 
     plt.show()
     plt.close(fig)

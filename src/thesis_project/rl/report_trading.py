@@ -1635,6 +1635,7 @@ def compare_report(
     label_a: str = "Run A",
     label_b: str = "Run B",
     which: Literal["net", "gross"] = "net",
+    show_cost_breakdown: bool = True,
 ) -> None:
     records_a = prepare_records(records_a)
     records_b = prepare_records(records_b)
@@ -1651,6 +1652,20 @@ def compare_report(
         summary_a,
         summary_b,
     )
+    if not show_cost_breakdown:
+        comparison = comparison.drop(
+            index=[
+                "gross_pnl",
+                "gross_pnl_per_day",
+                "gross_return_mean",
+                "cost",
+                "cost_per_day",
+                "break_even_cost_per_trade",
+                "ctd_cost_per_trade",
+                "fut_cost_per_trade",
+                "basis_cost_per_trade",
+            ]
+        )
 
     print("\nPerformance Comparison:")
     display(_format_comparison(comparison))

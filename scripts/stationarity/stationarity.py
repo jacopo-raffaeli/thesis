@@ -48,10 +48,10 @@ def parse_args() -> argparse.Namespace:
 
 
 FREQUENCIES_DAILY: list[str] = [
-    # "1s",
-    # "10s",
-    # "30s",
-    # "60s",
+    "1s",
+    "10s",
+    "30s",
+    "60s",
     "300s",
     "600s",
 ]

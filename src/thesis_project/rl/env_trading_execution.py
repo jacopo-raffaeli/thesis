@@ -185,8 +185,10 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
 
         curr_t = self.t
         next_t = self._next_t
-        # current_mid_basis = self._compute_basis_mid(curr_t)
-        next_mid_basis = self._compute_basis_mid(next_t)
+        current_mid_basis = self._compute_basis_mid(curr_t)
+        gross_reward = target_position * (self._compute_basis_mid(next_t) - current_mid_basis)
+        reward = gross_reward
+        execution_adjustment = 0.0
 
         if target_position != self.prev_position:
             request, result = self._execute_position_change(
@@ -197,21 +199,18 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
             )
             self.last_execution_request = request
             self.last_execution_result = result
-            reward = self._compute_execution_aware_reward(
-                target_position=target_position,
-                next_mid_basis=next_mid_basis,
-                execution_result=result,
+            executed_basis = self._compute_executed_basis(result)
+            # Equation 5 of the executive summary uses the signed change in exposure.
+            execution_adjustment = (target_position - self.prev_position) * (
+                executed_basis - current_mid_basis
             )
+            reward -= execution_adjustment
             self.last_transition_reward = float(reward)
-        else:
-            # No transaction: preserve the original mid-to-mid reward.
-            reward = self._compute_gross_reward(curr_t, next_t, target_position)
 
-        # Executable transaction prices replace the explicit spread-cost term.
         self.curr_position = target_position
         self.reward = reward
-        self.gross_reward = reward
-        self.cost = 0.0
+        self.gross_reward = gross_reward
+        self.cost = execution_adjustment
 
         self.t = next_t
         self.terminated = self._is_last_mrkt_t
@@ -333,24 +332,6 @@ class BasisTradingExecutionEnv(BasisTradingEnv):
             execution_price=price,
             execution_time=timestamp,
         )
-
-    def _compute_execution_aware_reward(
-        self,
-        *,
-        target_position: int,
-        next_mid_basis: float,
-        execution_result: ExecutionResult,
-    ) -> float:
-        """Use execution basis as the reference for a non-flat target position.
-
-        The original flat-target convention is preserved: any transition to flat
-        receives zero reward. Entries and reversals use the same direct formula;
-        the previous position is not split into a separate exit component.
-        """
-        if target_position == self._FLAT_POSITION:
-            return 0.0
-        executed_basis = self._compute_executed_basis(execution_result)
-        return float(target_position * (next_mid_basis - executed_basis))
 
     def _compute_executed_basis(self, execution_result: ExecutionResult) -> float:
         """Compute the package basis at the actual CTD execution timestamp.

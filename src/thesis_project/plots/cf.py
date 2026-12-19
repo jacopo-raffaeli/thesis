@@ -10,6 +10,8 @@ from thesis_project.utils.io import load_cf
 def cf_ts(
     ticker: config.FutTicker,
     key: Literal["ISIN", "CUSIP"] = "ISIN",
+    *,
+    output_path: str | Path | None = None,
 ):
     df = load_cf(ticker)
 
@@ -45,9 +47,8 @@ def cf_ts(
 
     fig.tight_layout()
 
-    dir = Path(r"figures")
-    name = "cf.pdf"
-    plt.savefig(dir / name)
+    if output_path is not None:
+        fig.savefig(output_path)
     plt.show()
 
 
