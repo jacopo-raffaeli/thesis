@@ -1,20 +1,40 @@
 # Exploring Reinforcement Learning Approaches for Intraday Cash-Futures Basis Trading: Evidence from Italian Fixed-Income Markets
 
-MSc thesis in Mathematical Engineering (Quantitative Finance), Politecnico di Milano · Jacopo Raffaeli
+Jacopo Raffaeli · MSc thesis in Mathematical Engineering (Quantitative Finance), Politecnico di Milano · 2025–2026
 
-This project asks whether an intraday strategy can trade the difference between the cheapest-to-deliver (CTD) Italian government bond and the conversion-factor-adjusted Euro-BTP futures price once bid–ask spreads and execution constraints are included. It uses one-second limit order books from MTS and Eurex, covering August 2022 through December 2024.
+This thesis was conducted in collaboration with Intesa Sanpaolo. It investigates whether reinforcement learning can identify profitable intraday trading decisions in the basis between the long-term Euro-BTP futures contract (FBTP) and its cheapest-to-deliver (CTD) Italian government bond once transaction costs and order execution are considered. The gross basis is the CTD clean price less the conversion-factor-adjusted futures price.
 
-The workflow reconstructs and checks the order books, tests the statistical properties of the gross basis, and studies the predictive value of market features with conditional mutual information and XGBoost. It then uses Proximal Policy Optimization (PPO) to evaluate basis trading at mid-prices and quoted prices, train separate CTD buy and sell execution policies, and integrate those execution policies into basis trading.
+[Executive summary](deliverables/executive-summary/executive_summary.pdf) · [Thesis presentation](deliverables/slides/slides.pdf)
 
-## Main findings
+## Methodology
 
-![Held-out mean daily net P&L was −€37.79 with immediate execution and −€509.35 with execution-aware trading. Non-flat positions accounted for 0.21% and 41.51% of decisions, respectively.](assets/held-out-rl-comparison.png)
+The study uses one-second limit order books from MTS and Eurex from August 2022 to December 2024. After data integrity checks and discontinuity exclusions, 560 trading days remain. Market observations combine price, liquidity and cross-market indicators, including recent basis changes and the implied repo rate. Feature relevance is assessed with conditional mutual information and an XGBoost classifier for the future 600-second basis change.
 
-*Means across five PPO seeds on the same 442 held-out trading sessions, February 2023–December 2024. Immediate quoted execution uses trading run 004. Execution-aware trading uses combined run 002 with a fixed pair of pretrained CTD execution policies.*
+Custom Gymnasium environments use PPO agents from Stable-Baselines3 and SB3 Contrib. Trading agents choose short, flat or long exposure every ten minutes and close the position by the end of the session. Separate CTD buy and sell agents choose between immediate and limit execution. In the combined environment, a position change invokes a fixed execution policy for the CTD leg, and the futures leg executes at the prevailing quote at the simulated CTD execution time.
 
-- **Trading.** Mid-price trading averaged €4,851.58 per day on the held-out period before quoted transaction costs (trading run 002). With quotes, immediate execution stayed flat in nearly all decisions. Delegating the CTD leg increased activity and produced a larger net loss.
-- **Execution.** On its own held-out period, standalone execution run 004 improved on the initial executable quote by an average of 0.63 ticks for CTD buys and 0.75 ticks for sells. Passive fills were inferred from order-book snapshots.
-- **Basis and features.** The joint daily ADF/KPSS tests with an intercept classified 14.8% of valid sessions as stationary at one-second sampling and 68.7% at 600 seconds. The tests are sensitive to sampling frequency. Rolling futures bid–ask spread statistics led the 600-second conditional mutual information ranking. XGBoost classification run 001 achieved 57.2% accuracy and 54.0% macro F1 on its held-out split across five seeds.
+## Principal results
+
+**Basis and feature relevance.** The CTD bid–ask spread was substantially wider than the futures spread and accounted for most immediate portfolio execution costs. Daily ADF and KPSS tests with a constant jointly classified 14.8% of valid sessions as stationary at one-second sampling and 68.7% at 600 seconds. The tests’ behaviour is sensitive to sample size and sampling frequency. Rolling futures spread statistics led the 600-second conditional mutual information ranking. The XGBoost classifier achieved 57.2% test accuracy and 54.0% macro F1 across five seeds. Recent basis changes, implied repo rate transformations and CTD liquidity indicators were prominent in its gain ranking.
+
+**Basis trading and transaction costs.** Trading policies were trained from August 2022 to January 2023 and evaluated from February 2023 to December 2024. Under the mid-price reward, which excludes transaction costs, normalising the market features increased held-out gross P&L from €3,504.68 to €4,851.58 per day (trading runs 001 and 002). For the normalised mid-price policy, the retrospective quoted spread cost averaged €1,123.86 per recorded position change, against €201.67 in gross simulated reward per change.
+
+| Held-out trading metric | Immediate quoted execution | Execution-aware trading |
+| --- | ---: | ---: |
+| Net P&L per day | −€37.79 | −€509.35 |
+| Flat decisions | 99.79% | 58.49% |
+| Losing days | 1.90% | 72.26% |
+
+The comparison averages five seeds over 442 held-out sessions for trading run 004 and combined run 002. Including quoted costs led the immediate-execution policy to stay predominantly flat. Integrating the execution policies increased trading activity and produced a larger net loss.
+
+**Standalone CTD execution.** Execution run 004 trained on August–October 2022 and tested on November 2022–December 2024. Results are means across five seeds. Improvement is measured against the executable quote at the start of each episode.
+
+| Held-out execution metric | Buy CTD | Sell CTD |
+| --- | ---: | ---: |
+| Mean price improvement | 0.63 ticks | 0.75 ticks |
+| Market executions | 97.00% | 94.88% |
+| Inferred limit fills | 1.79% | 1.66% |
+
+Passive fills were inferred from quote crossings. The execution model omits queue priority, partial fills and market impact. Under these assumptions, the predictive information in the market observations and the modest standalone execution improvements did not yield positive net trading results.
 
 ## Repository
 
@@ -22,19 +42,18 @@ The workflow reconstructs and checks the order books, tests the statistical prop
 | --- | --- |
 | [01 · Order-book quality](notebooks/01_preprocessing.ipynb) | Saved futures and CTD preprocessing reports |
 | [02 · Gross basis and stationarity](notebooks/02_eda_basis.ipynb) | Processed basis series and saved daily test results |
-| [03 · Mutual information](notebooks/03_importance_mi.ipynb) | Saved MI/CMI runs 003–014 |
-| [04 · XGBoost feature importance](notebooks/04_importance_xgb.ipynb) | Saved classification 001 and regression 003 artifacts |
+| [03 · Mutual information](notebooks/03_importance_mi.ipynb) | Saved MI and CMI runs 003–014 |
+| [04 · XGBoost feature importance](notebooks/04_importance_xgb.ipynb) | Saved classification run 001 and regression run 003 |
 | [05 · RL trading and execution](notebooks/05_rl.ipynb) | Saved trading, standalone execution and combined evaluation records |
 
 [`src/thesis_project/`](src/thesis_project) contains the data pipeline, models, environments and reporting code. [`scripts/`](scripts) contains the data preparation and experiment entry points. [`tests/`](tests) contains the portable checks.
 
 ## Setup and use
 
-Use Python 3.11 from the repository root. Create an environment with `python -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell.
+Use Python 3.11 from the repository root. Create an environment with `python -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell. The following installation was verified on Windows.
 
 ```sh
-python -m pip install -r requirements.txt
-python -m pip install -e .
+python -m pip install -c constraints.txt -e ".[dev]"
 python -m pytest -q
 ```
 
@@ -45,12 +64,10 @@ python -m ipykernel install --sys-prefix --name thesis-project --display-name "P
 jupyter lab
 ```
 
-For script options, start with `python scripts/importance_xgb/run_analysis.py --help`.
+For script options, start with `python scripts/importance_xgb/run_analysis.py --help`. To enable local Git checks, run `nbstripout --install` and `pre-commit install` in the active environment.
 
 ## Data and reproducibility
 
-The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks read their local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`. The README reports aggregates from the saved thesis results.
+The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks use local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`. The results above are from the saved thesis runs.
 
-For new XGBoost runs, the default experiment seed does not seed timestamp sampling. Reproducing a timestamp sample requires an explicit `sampling_params["random_state"]`. The saved predictions and reported metrics are unaffected.
-
-[MIT license](LICENSE).
+For new XGBoost runs, the default experiment seed does not seed timestamp sampling. Set `sampling_params["random_state"]` explicitly to reproduce a timestamp sample.

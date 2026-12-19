@@ -2,9 +2,19 @@
 /data/
 /results/
 /updates/
+/documents/
 /AGENTS.md
 /PROMPTS.md
 /REFACTORING.md
+
+# Public thesis deliverables
+/deliverables/*
+!/deliverables/executive-summary/
+/deliverables/executive-summary/*
+!/deliverables/executive-summary/executive_summary.pdf
+!/deliverables/slides/
+/deliverables/slides/*
+!/deliverables/slides/slides.pdf
 
 # Local helpers, scratch notebooks and diagnostics
 scripts/run_format.ps1

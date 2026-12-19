@@ -5,32 +5,44 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "thesis-project"
 version = "0.1.0"
+authors = [{ name = "Jacopo Raffaeli" }]
+readme = "README.md"
 description = "Research code for intraday Italian bond-futures basis trading"
 requires-python = ">=3.11"
 dependencies = [
-    "arch",
-    "gymnasium",
-    "infomeasure",
-    "ipython",
-    "joblib",
-    "matplotlib",
-    "natsort",
-    "numpy",
-    "optuna",
-    "pandarallel",
-    "pandas",
-    "polars",
-    "pyarrow",
-    "PyYAML",
-    "rich",
-    "sb3-contrib",
-    "scikit-learn",
-    "shap",
-    "stable-baselines3",
-    "tensorboard",
-    "tqdm",
-    "tzdata",
-    "xgboost",
+    "arch==8.0.0",
+    "gymnasium==1.3.0",
+    "infomeasure==0.6.0",
+    "ipython==8.12.3",
+    "joblib==1.5.3",
+    "matplotlib==3.10.9",
+    "natsort==8.4.0",
+    "numpy==2.4.2",
+    "optuna==4.9.0",
+    "pandarallel==1.6.5",
+    "pandas==3.0.2",
+    "polars==1.40.1",
+    "pyarrow==24.0.0",
+    "PyYAML==6.0.3",
+    "rich==15.0.0",
+    "sb3-contrib==2.9.0",
+    "scikit-learn==1.8.0",
+    "shap==0.51.0",
+    "stable_baselines3==2.9.0",
+    "tensorboard==2.21.0",
+    "tqdm==4.70.0",
+    "tzdata==2026.2",
+    "xgboost==3.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel==7.2.0",
+    "jupyterlab==4.5.7",
+    "nbstripout==0.9.1",
+    "pre_commit==4.6.0",
+    "pytest==9.0.3",
+    "ruff==0.16.3",
 ]
 
 [tool.setuptools]
@@ -51,3 +63,8 @@ ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["thesis_project", "src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Local diagnostics are kept outside the public test run.
+addopts = ["--ignore=tests/dataset/test_data.py", "--ignore=tests/dataset/test_lob.py"]
