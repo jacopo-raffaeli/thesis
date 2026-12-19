@@ -9,9 +9,15 @@ repos:
         args: ["--maxkb=5000"]
       - id: debug-statements
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.0
+  - repo: local
     hooks:
       - id: ruff
-        args: [--fix]
+        name: Ruff lint
+        entry: ruff check
+        language: system
+        types_or: [python, pyi, jupyter]
       - id: ruff-format
+        name: Ruff format
+        entry: ruff format --check
+        language: system
+        types_or: [python, pyi, jupyter]
