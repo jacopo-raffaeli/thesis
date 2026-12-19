@@ -1,11 +1,8 @@
-# Local data, outputs and working notes
+# Local data and outputs
 /data/
 /results/
 /updates/
 /documents/
-/AGENTS.md
-/PROMPTS.md
-/REFACTORING.md
 
 # Public thesis deliverables
 /deliverables/*
