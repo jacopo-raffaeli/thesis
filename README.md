@@ -53,7 +53,7 @@ Passive fills were inferred from quote crossings. The execution model omits queu
 Use Python 3.11 from the repository root. Create an environment with `python -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell. The following installation was verified on Windows.
 
 ```sh
-python -m pip install -c constraints.txt -e ".[dev]"
+python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
@@ -68,6 +68,6 @@ For script options, start with `python scripts/importance_xgb/run_analysis.py --
 
 ## Data and reproducibility
 
-The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks use local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`. The results above are from the saved thesis runs.
+The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks use local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`. The results above are from the saved thesis runs. Direct dependencies are pinned in `pyproject.toml`, and pip resolves transitive dependencies at installation.
 
 For new XGBoost runs, the default experiment seed does not seed timestamp sampling. Set `sampling_params["random_state"]` explicitly to reproduce a timestamp sample.
