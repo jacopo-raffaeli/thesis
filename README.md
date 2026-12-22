@@ -1,15 +1,15 @@
 # Exploring Reinforcement Learning Approaches for Intraday Cash-Futures Basis Trading: Evidence from Italian Fixed-Income Markets
 
-This thesis was conducted in collaboration with Intesa Sanpaolo. It investigates whether reinforcement learning algorithms can identify profitable intraday trading decisions in the basis between the long-term Euro-BTP futures contract (FBTP) and its cheapest-to-deliver (CTD) Italian government bond once transaction costs and order execution are considered. The gross basis is the CTD clean price less the conversion-factor-adjusted futures price.
+This thesis project was conducted in collaboration with Intesa Sanpaolo. It investigates whether RL algorithms can identify profitable intraday trading decisions in the basis between the long-term Euro-BTP futures contract (FBTP) and its cheapest-to-deliver (CTD) Italian government bond once transaction costs and order execution are considered. The gross basis is the CTD clean price less the conversion-factor-adjusted futures price.
 
 - [Executive summary](deliverables/executive-summary/executive_summary.pdf)
 - [Thesis presentation](deliverables/slides/slides.pdf)
 
 ## Methodology
 
-The study uses one-second limit order books from MTS and Eurex from August 2022 to December 2024. After data integrity checks and discontinuity exclusions, 560 trading days remain. Market observations combine price, liquidity and cross-market indicators, including recent basis changes and the implied repo rate. Feature relevance is assessed with conditional mutual information and an XGBoost classifier for the future 600-second basis change.
+The study uses one-second limit order books from MTS and Eurex from August 2022 to December 2024. After data integrity checks, 560 trading days remain. Feature relevance is assessed with conditional mutual information and an XGBoost classifier for the future 600-second basis change.
 
-Custom Gymnasium environments use PPO agents from Stable-Baselines3 and SB3 Contrib. Trading agents choose short, flat or long exposure every ten minutes and close the position by the end of the session. Separate CTD buy and sell agents choose between immediate and limit execution. In the combined environment, a position change invokes a fixed execution policy for the CTD leg, and the futures leg executes at the prevailing quote at the simulated CTD execution time.
+Custom Gymnasium environments use PPO agents from Stable-Baselines3. Trading agents choose short, flat or long exposure every ten minutes and close the position by the end of the session. Separate CTD buy and sell agents choose between immediate and limit execution. In the combined environment, a position change invokes a fixed execution policy for the CTD leg, and the futures leg executes at the prevailing quote at the simulated CTD execution time.
 
 ## Principal results
 
@@ -60,13 +60,6 @@ Use Python 3.11 from the repository root. Create an environment with `python -m 
 ```sh
 python -m pip install -e ".[dev]"
 python -m pytest -q
-```
-
-With the local inputs available, register the notebook kernel and open JupyterLab.
-
-```sh
-python -m ipykernel install --sys-prefix --name thesis-project --display-name "Python (.venv thesis-project)"
-jupyter lab
 ```
 
 ## Data and reproducibility
