@@ -64,4 +64,4 @@ python -m pytest -q
 
 ## Data and reproducibility
 
-The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks use local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`. The results above are from the saved thesis runs.
+The licensed market data, processed books, saved models and experiment archives are held locally. The portable tests run without them. The output-free notebooks use local inputs under `data/processed/fbtp/` and `results/experiments/fbtp/`.
